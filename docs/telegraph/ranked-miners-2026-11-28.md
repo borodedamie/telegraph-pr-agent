@@ -28,6 +28,8 @@ Rank and score are read from each miner's `scores[]` entry for the exact intent 
 
 No miner other than 7314 is built for package releases. The general ones (302, 4433, 1900999019) are not specialised, and the Action needs a structured change list (version, kind, verbatim excerpt, source) to build a PR; a free-text answer is rejected as unusable and is still charged. Earlier paid evidence: CLI test buys from third-party QA miners on 3–4 Nov 2026 gave answers that were not useful, and 780019's answer on 25 Nov 2026 (`telegraph-pr-agent-plm-tests/shuttle-gate-pr-tests`) and 27 Nov 2026 (`officialpaul/code-generator`) was unusable. Not re-tested with payment today.
 
+Addendum, 30 Nov 2026: a live run on the team's Python project `borodedamie/content-place-api` bought 13 answers from 7310082 (ZK Structured Source QA), the fallback chosen for Python packages, at 0.01 USDC each. None was usable: 7 lacked the change list, 6 were "model unavailable (timeout)" error replies, all charged. 302 and 4433 remain untested.
+
 ## CODE_GENERATION_GENERAL (14 registered, all `active`)
 
 | Rank | Id | Name | What it answers |
