@@ -109,9 +109,12 @@ Paths are relative to `miner/` unless they start with `bot/`.
 
 **Independent Test**: with the T004 fixtures, an advisory fixed between the two versions is `fixed_by_upgrade`; a list-only advisory is found; an unmappable range gives `unknown`.
 
-- [ ] T027 [P] [US3] Tests in test/unit/osv.test.ts and test/unit/affected.test.ts (research R8): list only (an advisory with no range, `from` in the list); ECOSYSTEM ranges only; both present (affected if either says so); unmappable range event → `unknown`
-- [ ] T028 [US3] (after T025, same `answer.ts`) Add an `ecosystem` parameter to `advisoriesFor()`, the query and the `affected` filter in src/sources/osv.ts; pass it from src/answer.ts
-- [ ] T029 [US3] For PyPI, check the explicit `versions` list by `toSemver` equality and map range events through `toSemver`; an unmappable event keeps returning `null` (→ `unknown`) in src/affected.ts
+- [x] T027 [P] [US3] Tests in test/unit/osv.test.ts and test/unit/affected.test.ts (research R8): list only (an advisory with no range, `from` in the list); ECOSYSTEM ranges only; both present (affected if either says so); unmappable range event → `unknown`
+  - Plus end to end in test/unit/answer.pypi.test.ts with werkzeug's real OSV records (GHSA-2g68… fixed by 2.3.8 → 3.0.6, GHSA-29vq… still affected) and the derived list-only record.
+- [x] T028 [US3] (after T025, same `answer.ts`) Add an `ecosystem` parameter to `advisoriesFor()`, the query and the `affected` filter in src/sources/osv.ts; pass it from src/answer.ts
+  - PyPI queries use the PEP 503 name and PyPI's spelling of both versions; names in records are compared by PEP 503 form. npm reduction is unchanged.
+- [x] T029 [US3] For PyPI, check the explicit `versions` list by `toSemver` equality and map range events through `toSemver`; an unmappable event keeps returning `null` (→ `unknown`) in src/affected.ts
+  - Done in `reduceOsv` (osv.ts), not affected.ts: list entries and events are mapped when the record is reduced, so affected.ts and correlate.ts needed no change; unmappable list entries are dropped (they cannot equal a supported version), unmappable events are kept as written and read as unknown.
 
 ---
 

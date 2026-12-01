@@ -5,6 +5,7 @@ import { pypiUrl } from "../../src/pypi.js";
 import { registryUrl } from "../../src/resolve.js";
 import type { SafeResponse } from "../../src/safeFetch.js";
 import { PYPI_CHANGELOG_NAMES } from "../../src/sources/github.js";
+import { OSV_QUERY_URL } from "../../src/sources/osv.js";
 import { OSV_NONE, fixtureFetcher } from "../fixtures.js";
 
 const WERKZEUG = {
@@ -174,5 +175,25 @@ describe("PyPI wording (002 T026)", () => {
     expect(unknown.answer.request).toMatchObject({ ecosystem: "PyPI", package: "no-such-project-xyz" });
     expect(unknown.answer.answer).toContain("npm and PyPI");
     expect(unknown.answer.answer).not.toContain("npm package upgrades only");
+  });
+});
+
+describe("US3: security advisories for PyPI upgrades (002 T027–T029)", () => {
+  const osv = (version: string, file = `osv/pypi-werkzeug@${version}.json`) => ({ [`${OSV_QUERY_URL}#werkzeug@${version}`]: file });
+  const withOsv = { ...WERKZEUG, ...osv("2.3.8"), ...osv("3.0.6") };
+
+  it("reports advisories the upgrade fixes and ones the target still has, from OSV's PyPI records", async () => {
+    const { answer } = await ask("What changed in the PyPI package werkzeug from 2.3.8 to 3.0.6?", withOsv);
+    expect(answer.security.status).toBe("complete");
+    const conclusion = (id: string) => answer.security.advisories.find((a) => a.id === id)?.conclusion;
+    // GHSA-29vq-49wr-vm6x is fixed in 3.1.6; GHSA-2g68-c3qc-8985 affects 2.3.8 and not 3.0.6.
+    expect(conclusion("GHSA-29vq-49wr-vm6x")).toBe("still_affected");
+    expect(conclusion("GHSA-2g68-c3qc-8985")).toBe("fixed_by_upgrade");
+  });
+
+  it("evaluates an advisory that gives only a version list", async () => {
+    const files = { ...WERKZEUG, ...osv("2.3.8", "osv/pypi-list-only.json"), ...osv("3.0.6", "osv/empty.json") };
+    const { answer } = await ask("What changed in the PyPI package werkzeug from 2.3.8 to 3.0.6?", files);
+    expect(answer.security.advisories.find((a) => a.id === "GHSA-29vq-49wr-vm6x")).toMatchObject({ fromAffected: "yes", targetAffected: "yes" });
   });
 });

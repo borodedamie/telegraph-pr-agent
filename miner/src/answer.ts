@@ -21,7 +21,7 @@ import { extractModel, llmMinersFromEnv, telegraphCaller, type ModelCaller, type
 import { extractRules } from "./extract/rules.js";
 import { verify, type VerifySource } from "./extract/verify.js";
 import { confidence, selectOutcome, type OutcomeState } from "./outcome.js";
-import { placeUnordered } from "./pep440.js";
+import { canonicalName, placeUnordered } from "./pep440.js";
 import { parse } from "./parse.js";
 import { render, type Lookups } from "./render.js";
 import { pypiSpelling, resolve } from "./resolve.js";
@@ -212,7 +212,10 @@ export async function answerQuestion(query: string, deps: PipelineDeps): Promise
 
     // 4. Retrieval, decided before any extraction. OSV first: two small queries whose hashes join the key.
     const fetchStart = now();
-    const osv = await advisoriesFor(retrieval, request.package, [from, to]);
+    // PyPI: OSV names projects by their PEP 503 name and versions as PyPI spells them (002 research R8).
+    const osv = request.ecosystem === "PyPI"
+      ? await advisoriesFor(retrieval, canonicalName(request.package), [shown.fromResolved!, shown.toResolved!], "PyPI")
+      : await advisoriesFor(retrieval, request.package, [from, to]);
     const material: Material = { consulted: [], sections: [] };
     let upstreamFailed = false;
     let retrievalCut = false;
