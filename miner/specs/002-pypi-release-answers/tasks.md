@@ -20,10 +20,14 @@ Paths are relative to `miner/` unless they start with `bot/`.
 
 **Purpose**: record the upstream data every later test reads. Unpaid public reads only.
 
-- [ ] T001 Pick the 10 benchmark upgrades (urllib3 1.26.20 → 2.5.0, werkzeug 2.3.8 → 3.0.6, flask 2.3.3 → 3.0.3, sqlalchemy 1.4.54 → 2.0.36, pydantic 1.10.19 → 2.10.0, django 4.2.17 → 5.0.10, requests 2.31.0 → 2.32.3, pytest 7.4.4 → 8.3.4, Flask-SQLAlchemy 2.5.1 → 3.1.1, sshuttle 1.3.2 → 2.0.0) and confirm each version is published on pypi.org today; write the list with the check date in test/fixtures/pypi/README.md
-- [ ] T002 [P] Record `https://pypi.org/pypi/<name>/json` for the 10 packages plus one 404 into test/fixtures/pypi/<name>.json
-- [ ] T003 [P] Record GitHub releases and the changelog files (`CHANGES.rst` for werkzeug, flask, urllib3; others as found) into test/fixtures/github/<owner>__<repo>/
-- [ ] T004 [P] Record OSV `/v1/query` responses for the PyPI ecosystem for urllib3 and werkzeug (both versions), and find one advisory that has only an explicit `versions` list; save into test/fixtures/osv/pypi-<name>-<version>.json
+- [x] T001 Pick the 10 benchmark upgrades (urllib3 1.26.20 → 2.5.0, werkzeug 2.3.8 → 3.0.6, flask 2.3.3 → 3.0.3, sqlalchemy 1.4.54 → 2.0.36, pydantic 1.10.19 → 2.10.0, django 4.2.17 → 5.0.10, requests 2.31.0 → 2.32.3, pytest 7.4.4 → 8.3.4, Flask-SQLAlchemy 2.5.1 → 3.1.1, sshuttle 1.3.2 → 2.0.0) and confirm each version is published on pypi.org today; write the list with the check date in test/fixtures/pypi/README.md
+  - Done 1 Dec 2026: all 20 versions published. sshuttle has no project links, so it is the expected `not_found` case.
+- [x] T002 [P] Record `https://pypi.org/pypi/<name>/json` for the 10 packages plus one 404 into test/fixtures/pypi/<name>.json
+  - Trimmed to the fields the miner reads, one summary file entry per release (earliest upload, all-yanked). Real data has no-file releases, all-yanked releases and SQLAlchemy `2.0.5.post1` inside its range.
+- [x] T003 [P] Record GitHub releases and the changelog files (`CHANGES.rst` for werkzeug, flask, urllib3; others as found) into test/fixtures/github/<owner>__<repo>/
+  - Narrowed: werkzeug and urllib3 only (the e2e tests), stored as test/fixtures/github/<repo>.* like the existing zod files; flask and the rest are read live by the benchmark (T031).
+- [x] T004 [P] Record OSV `/v1/query` responses for the PyPI ecosystem for urllib3 and werkzeug (both versions), and find one advisory that has only an explicit `versions` list; save into test/fixtures/osv/pypi-<name>-<version>.json
+  - Saved as `pypi-<name>@<version>.json`. No real list-only advisory exists among them (all have list and range), so `pypi-list-only.json` is derived from GHSA-29vq-49wr-vm6x with `ranges` removed, labelled in the README.
 
 ---
 
