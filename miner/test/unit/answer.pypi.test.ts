@@ -173,7 +173,7 @@ describe("PyPI wording (002 T026)", () => {
   it("does not tell a PyPI asker that only npm is answered", async () => {
     const unknown = await ask("What changed in the PyPI package no-such-project-xyz from 1.0 to 2.0?", {});
     expect(unknown.answer.request).toMatchObject({ ecosystem: "PyPI", package: "no-such-project-xyz" });
-    expect(unknown.answer.answer).toContain("npm and PyPI");
+    expect(unknown.answer.answer).toContain("for npm and PyPI");
     expect(unknown.answer.answer).not.toContain("npm package upgrades only");
   });
 });

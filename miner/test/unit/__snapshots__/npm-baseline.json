@@ -104,6 +104,6 @@
   },
   "not a package question": {
     "keys": [],
-    "answer": "{\"answer\":\"Out of scope: the question does not name a software package.\\nThis miner answers questions about npm package upgrades only.\",\"summary\":\"Out of scope: the question does not name a software package.\",\"outcome\":\"out_of_scope\",\"confidence\":0.9,\"request\":null,\"targetReleasedAt\":null,\"changes\":[],\"security\":{\"status\":\"not_checked\",\"checkedAt\":null,\"advisories\":[],\"documentedFixes\":0},\"coverage\":null,\"sources\":[],\"clarification\":null,\"processingVersion\":\"p10-miners_none-none\"}"
+    "answer": "{\"answer\":\"Out of scope: the question does not name a software package.\\nThis miner answers package upgrade questions for npm and PyPI.\",\"summary\":\"Out of scope: the question does not name a software package.\",\"outcome\":\"out_of_scope\",\"confidence\":0.9,\"request\":null,\"targetReleasedAt\":null,\"changes\":[],\"security\":{\"status\":\"not_checked\",\"checkedAt\":null,\"advisories\":[],\"documentedFixes\":0},\"coverage\":null,\"sources\":[],\"clarification\":null,\"processingVersion\":\"p10-miners_none-none\"}"
   }
 }

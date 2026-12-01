@@ -261,10 +261,9 @@ function summaryFor(answer: Renderable): string {
     case "needs_clarification":
       return "The question needs a clearer package or version.";
     case "out_of_scope":
-      // npm answers keep their wording (002 FR-010); a PyPI question says both are answered.
-      return request?.ecosystem === "PyPI"
-        ? "This miner answers questions about npm and PyPI package upgrades."
-        : "This miner answers questions about npm package upgrades only.";
+      // The one intended change to npm output in 002 (FR-010 exception): "npm only" stopped being true.
+      // Out-of-scope answers are never cached (answer.ts stores computed answers only), so no old text is served.
+      return "This miner answers package upgrade questions for npm and PyPI.";
     case "temporarily_unavailable":
       return "A required source is temporarily unavailable; try again later.";
   }
