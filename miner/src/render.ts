@@ -1,6 +1,6 @@
 // Plain-text rendering of an answer (FR-013): the `answer` field, readable without the structured parts.
 import semver from "semver";
-import type { Advisory, Answer, ChangeItem } from "./types.js";
+import type { Advisory, Answer, ChangeItem, Coverage } from "./types.js";
 
 type Renderable = Omit<Answer, "answer" | "summary" | "confidence">;
 
@@ -61,10 +61,26 @@ function notCoveredGroups(coverage: NonNullable<Answer["coverage"]>): { text: st
 
 export function coverageLine(coverage: NonNullable<Answer["coverage"]>): string {
   if (coverage.complete) return `Coverage complete (${plural(coverage.covered.length, "release")}).`;
+  const unordered = unorderedText(coverage.unordered ?? []);
+  if (coverage.notCovered.length === 0) {
+    return `Coverage partial: ${plural(coverage.covered.length, "release")} covered; ${unordered}.`;
+  }
   const groups = notCoveredGroups(coverage);
   const listed = groups.slice(0, MAX_LISTED_NOT_COVERED).map((g) => g.text).join(", ");
   const more = groups.slice(MAX_LISTED_NOT_COVERED).reduce((sum, g) => sum + g.count, 0);
-  return `Coverage partial: ${coverage.covered.length} of ${coverage.covered.length + coverage.notCovered.length} releases covered; not covered ${listed}${more > 0 ? ` and ${more} more` : ""}.`;
+  return `Coverage partial: ${coverage.covered.length} of ${coverage.covered.length + coverage.notCovered.length} releases covered; not covered ${listed}${more > 0 ? ` and ${more} more` : ""}${unordered ? `; ${unordered}` : ""}.`;
+}
+
+/** PyPI releases outside the supported version format (002 research R1), which the miner does not order. */
+function unorderedText(unordered: NonNullable<Coverage["unordered"]>): string {
+  if (unordered.length === 0) return "";
+  const inside = unordered.filter((u) => u.placement === "inside").map((u) => u.version);
+  const maybe = unordered.filter((u) => u.placement === "maybe").map((u) => u.version);
+  const parts = [
+    ...(inside.length > 0 ? [`not covered ${inside.join(", ")} (version format not supported)`] : []),
+    ...(maybe.length > 0 ? [`unordered, may be in range: ${maybe.join(", ")}`] : []),
+  ];
+  return parts.join("; ");
 }
 
 function securityLine(security: Answer["security"]): string {
@@ -245,7 +261,10 @@ function summaryFor(answer: Renderable): string {
     case "needs_clarification":
       return "The question needs a clearer package or version.";
     case "out_of_scope":
-      return "This miner answers questions about npm package upgrades only.";
+      // npm answers keep their wording (002 FR-010); a PyPI question says both are answered.
+      return request?.ecosystem === "PyPI"
+        ? "This miner answers questions about npm and PyPI package upgrades."
+        : "This miner answers questions about npm package upgrades only.";
     case "temporarily_unavailable":
       return "A required source is temporarily unavailable; try again later.";
   }

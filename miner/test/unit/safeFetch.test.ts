@@ -94,6 +94,14 @@ describe("safeFetch", () => {
     await expect(safeFetch("https://registry.npmjs.org:8443/zod", options)).rejects.toBeInstanceOf(BlockedHost);
   });
 
+  it("allows only GET of a project's JSON on PyPI (002 T019)", async () => {
+    const options = { resolver: publicResolver(), transport: transportReplying([{ status: 200 }]) };
+    const ok = await safeFetch("https://pypi.org/pypi/werkzeug/json", options);
+    expect(ok.status).toBe(200);
+    await expect(safeFetch("https://pypi.org/simple/werkzeug/", options)).rejects.toBeInstanceOf(BlockedHost);
+    await expect(safeFetch("https://pypi.org/pypi/werkzeug/json", { ...options, method: "POST", body: "{}" })).rejects.toBeInstanceOf(BlockedHost);
+  });
+
   it("allows only POST /v1/query on OSV", async () => {
     const options = { resolver: publicResolver(), transport: transportReplying([{ status: 200 }]) };
     await expect(safeFetch("https://api.osv.dev/v1/vulns/GHSA-x", { ...options, method: "POST" })).rejects.toBeInstanceOf(

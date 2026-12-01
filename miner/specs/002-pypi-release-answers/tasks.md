@@ -73,25 +73,33 @@ Paths are relative to `miner/` unless they start with `bot/`.
 
 ### Tests
 
-- [ ] T013 [P] [US1] Tests for reducing PyPI JSON (versions, earliest upload time; the three file states of research R2: no files → not yanked, in `noFiles`, no time; all files yanked → yanked; one file not yanked → normal; repository from `project_urls` in the research R4 order, non-repository GitHub links rejected, homepage) in test/unit/pypi.test.ts
-- [ ] T014 [P] [US1] Tests for PyPI resolution in test/unit/resolve.test.ts: exact, `3.1`, pre-release, default "from" skips yanked, unpublished version → `not_found` naming the closest versions, unsupported requested version (`1!2.0`, `1.0.post1`, `1.2.3.4`) → `out_of_scope` naming the rule, 404 → `unknown_package`, 5xx and timeout → `temporarily_unavailable`
-- [ ] T015 [P] [US1] Tests for the PyPI heading matcher (`Version 3.0.0` over `-----`, `2.0.0 (2023-04-26)` over `=====`, `~` and `^` underlines) and PEP 440 tags (`3.0.0`, `v3.0.0`, `werkzeug-3.0.0`) in test/unit/match.test.ts; plus a test that npm headings parse exactly as before
-- [ ] T016 [P] [US1] Tests for changelog discovery in test/unit/github.test.ts: each of the 11 FR-006 paths is found when it is the only one; with two candidates the earlier one in the list wins and the other is not read; none present → falls through to releases only; npm requests still use the old `CHANGELOG_NAMES`
-- [ ] T017 [US1] Tests for source failures in test/unit/github.test.ts (after T016, same file) (research R9): no repository link → `not_found` with reason; GitHub 5xx/rate limit with nothing read → `temporarily_unavailable` with HTTP 200; one source failed, others read → partial coverage
-- [ ] T018 [P] [US1] End-to-end fixture tests for werkzeug and urllib3 (`found`, excerpts verified) and the research R1 placement rule end to end: `1.5.post1` in 1.0 → 2.0 listed as not covered; `2.0.dev1` with `to` 2.0 listed as "unordered, may be in range"; `0.9.post1` not listed; coverage partial in the first two cases only, in test/unit/answer.pypi.test.ts
+- [x] T013 [P] [US1] Tests for reducing PyPI JSON (versions, earliest upload time; the three file states of research R2: no files → not yanked, in `noFiles`, no time; all files yanked → yanked; one file not yanked → normal; repository from `project_urls` in the research R4 order, non-repository GitHub links rejected, homepage) in test/unit/pypi.test.ts
+- [x] T014 [P] [US1] Tests for PyPI resolution in test/unit/resolve.test.ts: exact, `3.1`, pre-release, default "from" skips yanked, unpublished version → `not_found` naming the closest versions, unsupported requested version (`1!2.0`, `1.0.post1`, `1.2.3.4`) → `out_of_scope` naming the rule, 404 → `unknown_package`, 5xx and timeout → `temporarily_unavailable`
+- [x] T015 [P] [US1] Tests for the PyPI heading matcher (`Version 3.0.0` over `-----`, `2.0.0 (2023-04-26)` over `=====`, `~` and `^` underlines) and PEP 440 tags (`3.0.0`, `v3.0.0`, `werkzeug-3.0.0`) in test/unit/match.test.ts; plus a test that npm headings parse exactly as before
+- [x] T016 [P] [US1] Tests for changelog discovery in test/unit/github.test.ts: each of the 11 FR-006 paths is found when it is the only one; with two candidates the earlier one in the list wins and the other is not read; none present → falls through to releases only; npm requests still use the old `CHANGELOG_NAMES`
+- [x] T017 [US1] Tests for source failures in test/unit/github.test.ts (after T016, same file) (research R9): no repository link → `not_found` with reason; GitHub 5xx/rate limit with nothing read → `temporarily_unavailable` with HTTP 200; one source failed, others read → partial coverage
+- [x] T018 [P] [US1] End-to-end fixture tests for werkzeug and urllib3 (`found`, excerpts verified) and the research R1 placement rule end to end: `1.5.post1` in 1.0 → 2.0 listed as not covered; `2.0.dev1` with `to` 2.0 listed as "unordered, may be in range"; `0.9.post1` not listed; coverage partial in the first two cases only, in test/unit/answer.pypi.test.ts
 
 ### Implementation
 
-- [ ] T019 [P] [US1] Allow `GET pypi.org` path `^/pypi/[^/]+/json$` with the npm registry's size cap in src/safeFetch.ts; test in test/unit/safeFetch.test.ts
-- [ ] T020 [US1] Implement `pypiUrl(name)` and `reducePypiProject(body)` returning the packument shape plus `yanked` in src/pypi.ts (data-model.md)
-- [ ] T021 [US1] Branch `resolve()` on ecosystem: fetch through `pypiUrl`, order with `comparePep440`, keep PyPI spelling in `fromResolved`/`toResolved`, skip yanked and no-file releases for the default "from", `out_of_scope` for unsupported requested versions, in src/resolve.ts
-- [ ] T022 [US1] Add `PYPI_CHANGELOG_NAMES` (FR-006 order, first match wins) used only for PyPI requests in src/sources/github.ts; `CHANGELOG_NAMES` unchanged
-- [ ] T023 [US1] Add a PyPI-only heading matcher (`Version ` prefix, `=`/`-`/`~`/`^` underlines, versions through `toSemver`) and PEP 440 tag matching in src/sources/match.ts; npm matcher unchanged
-- [ ] T024 [US1] Map versions through `toSemver` where src/coverage.ts and src/sources/github.ts compare versions for PyPI requests; place unmappable releases by the research R1 rule (outside, not covered, or "unordered, may be in range")
-- [ ] T025 [US1] Keep GitHub failures apart from missing sources on the PyPI path (research R9), reusing `optionalSourceFailed`, in src/sources/github.ts and src/answer.ts
-- [ ] T026 [US1] Say "PyPI" instead of "npm" in user-facing reasons for PyPI requests in src/resolve.ts and src/render.ts
+- [x] T019 [P] [US1] Allow `GET pypi.org` path `^/pypi/[^/]+/json$` with the npm registry's size cap in src/safeFetch.ts; test in test/unit/safeFetch.test.ts
+- [x] T020 [US1] Implement `pypiUrl(name)` and `reducePypiProject(body)` returning the packument shape plus `yanked` in src/pypi.ts (data-model.md)
+- [x] T021 [US1] Branch `resolve()` on ecosystem: fetch through `pypiUrl`, order with `comparePep440`, keep PyPI spelling in `fromResolved`/`toResolved`, skip yanked and no-file releases for the default "from", `out_of_scope` for unsupported requested versions, in src/resolve.ts
+- [x] T022 [US1] Add `PYPI_CHANGELOG_NAMES` (FR-006 order, first match wins) used only for PyPI requests in src/sources/github.ts; `CHANGELOG_NAMES` unchanged
+- [x] T023 [US1] Add a PyPI-only heading matcher (`Version ` prefix, `=`/`-`/`~`/`^` underlines, versions through `toSemver`) and PEP 440 tag matching in src/sources/match.ts; npm matcher unchanged
+- [x] T024 [US1] Map versions through `toSemver` where src/coverage.ts and src/sources/github.ts compare versions for PyPI requests; place unmappable releases by the research R1 rule (outside, not covered, or "unordered, may be in range")
+- [x] T025 [US1] Keep GitHub failures apart from missing sources on the PyPI path (research R9), reusing `optionalSourceFailed`, in src/sources/github.ts and src/answer.ts
+- [x] T026 [US1] Say "PyPI" instead of "npm" in user-facing reasons for PyPI requests in src/resolve.ts and src/render.ts
 
 **Checkpoint**: T013–T018 pass; T005 still passes. MVP: the miner answers PyPI questions locally.
+
+**Phase 4 as built** (331 tests pass, T005 baseline unchanged):
+- Versions are mapped once, in `pypi.ts`, so `coverage.ts` and the rest of the pipeline are unchanged (T024 needed no edit there); `pypiSpelling` gives the request PyPI's spelling in the answer. Change and coverage versions use the semver form (contract updated).
+- Unorderable releases go in a new optional `coverage.unordered` (PyPI only, omitted when empty), because `render.ts` sorts coverage with `semver.compare` and could not hold `2.0.5.post1` in `notCovered`.
+- New resolver result `unsupported_version` → `out_of_scope`; an unknown PyPI project keeps its asked request so the answer says "npm and PyPI" (T026); npm keeps its wording.
+- Tests: T013 and T015 in test/unit/pypi.test.ts; T014, T016, T017 and T018 end to end in test/unit/answer.pypi.test.ts (not resolve.test.ts / github.test.ts), with real werkzeug and urllib3 fixtures and the labelled synthetic `PyProj`.
+- Review fix: tag templates use PyPI's spelling, and a tag without it gives no template, so tag comparisons never reuse one fixed tag.
+- T025 needed no new code: the existing release, changelog and outage handling already separates the three cases once the PyPI record names its repository.
 
 ---
 

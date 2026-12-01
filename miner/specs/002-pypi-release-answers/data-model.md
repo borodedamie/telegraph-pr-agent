@@ -8,7 +8,7 @@ Changes to [001 data model](../001-package-release-miner/data-model.md) only.
 | --- | --- | --- |
 | `ecosystem` | `"npm"` | `"npm" \| "PyPI"` |
 | `package` | npm name | npm name, or PyPI name as PyPI spells it (`info.name`); lookup and cache keys use the PEP 503 form |
-| `fromResolved`, `toResolved` | semver | the published spelling (`3.1`, `2.0.0rc1`); ordering uses the R1 mapping. Change items' `version` uses the same spelling, so the bot must compare PyPI versions by PEP 440, not semver |
+| `fromResolved`, `toResolved` | semver | in the answer, the published spelling (`3.1`, `2.0.0rc1`); inside the pipeline (ordering, cache key) the R1 semver form. Change items' `version` and coverage lists use the semver form (`3.1.0`, `2.0.0-rc.1`), which is also valid PEP 440, so the bot must compare PyPI versions by PEP 440, not semver |
 
 Validation: for PyPI, `fromResolved` and `toResolved` must map to semver (R1); otherwise the answer is `out_of_scope` with a reason naming the version and the unsupported rule. A published version that does not exist is still `not_found`, as for npm.
 
@@ -17,7 +17,10 @@ Validation: for PyPI, `fromResolved` and `toResolved` must map to semver (R1); o
 | Field | Source | Notes |
 | --- | --- | --- |
 | `name` | `info.name` | display name |
-| `versions` | keys of `releases` | every published version, as spelled |
+| `versions` | keys of `releases` that map (R1) | semver forms, ascending |
+| `spelling` | | semver form → PyPI's spelling, where they differ |
+| `unordered` | keys of `releases` that do not map | as PyPI spells them; placed per R1 |
+| `ecosystem` | | `"PyPI"`; switches GitHub retrieval to the PyPI tag, changelog-name and heading rules |
 | `time` | earliest `upload_time_iso_8601` per release | missing for releases without files |
 | `dist-tags.latest` | `info.version` | |
 | `repository` | first GitHub URL from `project_urls`, then `home_page` (R4) | `{ type: "git", url }` or `null` |
@@ -25,7 +28,11 @@ Validation: for PyPI, `fromResolved` and `toResolved` must map to semver (R1); o
 | `yanked` | versions with at least one file, all of them yanked | never a default "from"; a release with no files is not yanked |
 | `noFiles` | versions with no files | no time; never a default "from" |
 
-The record has the packument fields `github.ts` reads, so the type `Packument` gains only the optional `yanked` and `noFiles`.
+The record has the packument fields `github.ts` reads, so the type `Packument` gains only optional fields (`ecosystem`, `spelling`, `yanked`, `noFiles`, `unordered`); npm packuments never set them, so their reduced text and hashes are unchanged.
+
+## Coverage
+
+Gains `unordered: { version, placement: "inside" | "maybe" }[]`, PyPI only and omitted when empty (R1). Any entry sets `complete: false`.
 
 ## ReleaseSource
 

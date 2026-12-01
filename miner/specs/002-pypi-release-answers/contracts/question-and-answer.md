@@ -21,7 +21,9 @@ The bot sends exactly: `What changed in the PyPI package <name> from <current> t
 Same schema as 001. Differences for PyPI:
 
 - `request.ecosystem` is `"PyPI"`; `request.package` is PyPI's spelling of the name (`Flask-SQLAlchemy`).
-- `fromResolved` / `toResolved` and each change's `version` use PyPI's spelling of the versions (`3.0`, `2.0.0rc1`), which may differ from the pin (`3.0.0`) and may not be valid semver.
+- `fromResolved` / `toResolved` use PyPI's spelling (`3.0`, `2.0.0rc1`), which may differ from the pin (`3.0.0`).
+- Each change's `version`, `coverage.covered` / `notCovered` and source `versionFrom` / `versionTo` use the mapped form (`3.0.0`, `2.0.0-rc.1`): valid semver and valid PEP 440, equal under PEP 440 to PyPI's spelling.
+- `coverage.unordered` (PyPI only, omitted when empty): published versions outside the supported format, as PyPI spells them, each `inside` the range or `maybe` in it; any entry makes coverage partial.
 - The `registry` source links `https://pypi.org/pypi/<name>/json`.
 - Advisories come from OSV's `PyPI` ecosystem.
 

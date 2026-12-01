@@ -21,16 +21,17 @@ import { extractModel, llmMinersFromEnv, telegraphCaller, type ModelCaller, type
 import { extractRules } from "./extract/rules.js";
 import { verify, type VerifySource } from "./extract/verify.js";
 import { confidence, selectOutcome, type OutcomeState } from "./outcome.js";
+import { placeUnordered } from "./pep440.js";
 import { parse } from "./parse.js";
 import { render, type Lookups } from "./render.js";
-import { resolve } from "./resolve.js";
+import { pypiSpelling, resolve } from "./resolve.js";
 import { Timeout, TooLarge, Upstream, safeFetch } from "./safeFetch.js";
 import { retrieveComparisons } from "./sources/compare.js";
 import { BudgetExhausted, newRetrieval, type Retrieval, type SourceDocument } from "./sources/fetch.js";
 import { githubHeaders, repoIdentity, retrieveReleaseNotes, type Consulted, type Material } from "./sources/github.js";
 import { OSV_QUERY_URL, advisoriesFor, type OsvResult } from "./sources/osv.js";
 import { correlate } from "./correlate.js";
-import { Answer, type ChangeItem, type MetricsRecord, type NormalizedRequest, type ReleaseSource, type Security } from "./types.js";
+import { Answer, type ChangeItem, type Coverage, type MetricsRecord, type NormalizedRequest, type ReleaseSource, type Security } from "./types.js";
 import { PROCESSING_VERSION } from "./version.js";
 
 export interface PipelineDeps {
@@ -171,19 +172,36 @@ export async function answerQuestion(query: string, deps: PipelineDeps): Promise
       metrics.msResolve = now() - resolveStart;
     }
     if (resolved.kind === "unknown_package") {
-      return finish(simple(selectOutcome({ stage: "resolve", kind: "unknown_package" }), null, [], { summary: `Out of scope: ${resolved.reason}.` }));
+      // A PyPI answer keeps the question's package and versions, so it says which ecosystem was looked up.
+      const asked: NormalizedRequest | null = parsed.ecosystem === "PyPI"
+        ? { ecosystem: "PyPI", package: parsed.package, fromRequested: parsed.fromRequested, toRequested: parsed.toRequested, fromResolved: null, toResolved: null, fromAssumed: false }
+        : null;
+      return finish(simple(selectOutcome({ stage: "resolve", kind: "unknown_package" }), asked, [], { summary: `Out of scope: ${resolved.reason}.` }));
     }
     const registrySource = toSource("s1", "registry", resolved.registry, null, resolved.request.toResolved, "official");
     if (resolved.kind !== "ok") {
       const outcome = selectOutcome({ stage: "resolve", kind: resolved.kind });
       return finish(
-        simple(outcome, resolved.request, [registrySource], outcome === "needs_clarification" ? { clarification: resolved.reason } : { summary: `Not found: ${resolved.reason}.` })
+        simple(
+          outcome,
+          resolved.request,
+          [registrySource],
+          outcome === "needs_clarification"
+            ? { clarification: resolved.reason }
+            : { summary: `${outcome === "out_of_scope" ? "Out of scope" : "Not found"}: ${resolved.reason}.` }
+        )
       );
     }
 
+    // For PyPI the request carries semver forms through the pipeline; the answer shows PyPI's spelling.
     const request = resolved.request;
+    const shown = request.ecosystem === "PyPI" ? pypiSpelling(request, resolved.packument) : request;
     const from = request.fromResolved!;
     const to = request.toResolved!;
+    // PyPI releases the miner cannot order: listed only where they are, or may be, inside the range (research R1).
+    const unordered = (resolved.packument.unordered ?? [])
+      .map((version) => ({ version, placement: placeUnordered(version, from, to) }))
+      .filter((u): u is { version: string; placement: "inside" | "maybe" } => u.placement !== "outside");
 
     // 3. Releases between A and B, within the release budget.
     const releases = releasesBetween(resolved.versions, from, to);
@@ -205,7 +223,7 @@ export async function answerQuestion(query: string, deps: PipelineDeps): Promise
     } else {
       const steps = [
         () => retrieveReleaseNotes(retrieval, repo, resolved.packument, from, tracker, deps.env),
-        () => retrieveComparisons(retrieval, repo, from, tracker, (v) => (material.tagTemplate ?? "v{v}").replace("{v}", v), githubHeaders(deps.env)),
+        () => retrieveComparisons(retrieval, repo, from, tracker, (v) => (material.tagTemplate ?? "v{v}").replace("{v}", resolved.packument.spelling?.[v] ?? v), githubHeaders(deps.env)),
       ];
       for (const step of steps) {
         if (tracker.missing().length === 0) break;
@@ -256,7 +274,7 @@ export async function answerQuestion(query: string, deps: PipelineDeps): Promise
     // Our own budget running out is not an outage, and a retry would hit the same limit: that answer goes on, with
     // its releases listed as not covered ("budget"), so it says how far it got (spec: huge histories).
     if (upstreamFailed && tracker.result().covered.length === 0) {
-      return finish(simple(selectOutcome({ stage: "upstream_unavailable" }), request, [registrySource]));
+      return finish(simple(selectOutcome({ stage: "upstream_unavailable" }), shown, [registrySource]));
     }
 
     // 5. The consulted set is fixed: look up the answer cache.
@@ -276,7 +294,7 @@ export async function answerQuestion(query: string, deps: PipelineDeps): Promise
         return fromCache(waited, metrics);
       }
       if (now() - startedAt + limits.maxTimeMs > MAX_DURATION_MS) {
-        return finish(simple("temporarily_unavailable", request, [registrySource]));
+        return finish(simple("temporarily_unavailable", shown, [registrySource]));
       }
     }
     let leave: (() => Promise<void>) | null = null;
@@ -291,6 +309,8 @@ export async function answerQuestion(query: string, deps: PipelineDeps): Promise
           unreadable: retrieval.unreadable.filter((url) => url !== OSV_QUERY_URL),
         },
         osv,
+        shown,
+        unordered,
       });
       const result = finish(answer);
       // A full answer is kept. One with text left unread (the model pass did not run, an optional source was down)
@@ -339,7 +359,16 @@ async function compute(
   deps: PipelineDeps,
   metrics: PipelineResult["metrics"],
   processingBase: string,
-  { optionalSourceFailed, lookups, osv }: { optionalSourceFailed: boolean; lookups: Lookups; osv: OsvResult }
+  {
+    optionalSourceFailed, lookups, osv, shown, unordered,
+  }: {
+    optionalSourceFailed: boolean;
+    lookups: Lookups;
+    osv: OsvResult;
+    /** The request as the answer shows it (PyPI's spelling); `request` keeps the forms the pipeline orders. */
+    shown: NormalizedRequest;
+    unordered: NonNullable<Coverage["unordered"]>;
+  }
 ): Promise<{ answer: Answer; complete: boolean }> {
   const sources: ReleaseSource[] = [registrySource];
   const verifySources: VerifySource[] = material.consulted.map((c: Consulted, i) => {
@@ -401,7 +430,8 @@ async function compute(
   for (const gap of unassessed) tracker.uncover(gap.version, "no_material");
 
   // 7. Coverage, outcome, rendering.
-  const coverage = tracker.result();
+  const tracked = tracker.result();
+  const coverage: Coverage = unordered.length === 0 ? tracked : { ...tracked, complete: false, unordered };
   const materialRead = material.sections.some((s) => s.text.trim() !== "");
   const state: OutcomeState = { stage: "retrieved", coverage, optionalSourceFailed, materialRead };
   const outcome = selectOutcome(state);
@@ -417,7 +447,7 @@ async function compute(
     documentedFixes: changes.filter((c) => c.kind === "security_fix").length,
   };
   const processingVersion = `${processingBase}-${model.minerId && modelRan ? `llm${model.minerId}` : "nollm"}-${mode}-s1`;
-  const base = { outcome, request, targetReleasedAt, changes, security, coverage, sources, clarification: null, processingVersion };
+  const base = { outcome, request: shown, targetReleasedAt, changes, security, coverage, sources, clarification: null, processingVersion };
   const rendered = render(base, mode === "rules_only", { ...lookups, unassessed });
   const answer: Answer = { ...base, ...rendered, confidence: confidence(base, optionalSourceFailed, mode === "rules_only" || unassessed.length > 0) };
   // A model pass that ran is cached even when sections did not fit: their releases are already reported

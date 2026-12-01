@@ -36,3 +36,13 @@ Every version below was checked as published on 1 Dec 2026.
 - `../osv/pypi-list-only.json`: **derived**, not recorded. `GHSA-29vq-49wr-vm6x` from `pypi-werkzeug@2.3.8.json`
   with its `ranges` removed, because no real PyPI advisory found gives only a version list. Its list contains both
   2.3.8 and 3.0.6.
+
+## Synthetic fixtures
+
+Hand-written, not recorded, for cases the real data does not combine in one project:
+
+- `synthetic-pyproj.json`: project `PyProj` (repository `example/pyproj`), with two-part versions (`2.0`, `3.0`),
+  a pre-release (`3.0rc1`), an epoch (`1!0.5`), post and dev releases on every side of 1.0 → 2.0 (`0.9.post1`,
+  `1.0.post1`, `1.5.post1`, `2.0.dev1`), an all-yanked release (`2.1`) and a release with no files (`2.2`). Its
+  project links also hold a GitHub sponsors link that is not the source repository.
+- `../github/pyproj.CHANGES.rst`: its changelog, with `Version X` headings underlined by `-`.

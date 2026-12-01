@@ -2,6 +2,8 @@
 import semver from "semver";
 import { z } from "zod";
 import { canonicalJson } from "./cache.js";
+import { toSemver } from "./pep440.js";
+import { pypiUrl, reducePypiProject } from "./pypi.js";
 import { fetchDocument, type Retrieval, type SourceDocument } from "./sources/fetch.js";
 import type { NormalizedRequest } from "./types.js";
 
@@ -15,6 +17,14 @@ export const Packument = z.object({
     .union([z.string(), z.object({ type: z.string().optional(), url: z.string().optional(), directory: z.string().optional() })])
     .nullable(),
   homepage: z.string().nullable().default(null),
+  // PyPI only (002 data-model.md); absent from npm packuments, so their reduced text and hashes are unchanged.
+  ecosystem: z.literal("PyPI").optional(),
+  /** Semver form → PyPI's spelling, where they differ (`3.1.0` → `3.1`). */
+  spelling: z.record(z.string()).optional(),
+  yanked: z.array(z.string()).optional(),
+  noFiles: z.array(z.string()).optional(),
+  /** Published versions outside the supported PEP 440 subset, as PyPI spells them. */
+  unordered: z.array(z.string()).optional(),
 });
 export type Packument = z.infer<typeof Packument>;
 
@@ -69,7 +79,9 @@ export type ResolveResult =
     }
   | { kind: "unknown_package"; reason: string }
   | { kind: "needs_clarification"; reason: string; request: NormalizedRequest; registry: SourceDocument }
-  | { kind: "version_missing"; reason: string; request: NormalizedRequest; registry: SourceDocument };
+  | { kind: "version_missing"; reason: string; request: NormalizedRequest; registry: SourceDocument }
+  /** PyPI: a requested version outside the supported PEP 440 subset (002 FR-003), answered out_of_scope. */
+  | { kind: "unsupported_version"; reason: string; request: NormalizedRequest; registry: SourceDocument };
 
 export interface Requested {
   ecosystem?: "npm" | "PyPI";
@@ -79,10 +91,8 @@ export interface Requested {
 }
 
 export async function resolve(retrieval: Retrieval, requested: Requested): Promise<ResolveResult> {
-  if (requested.ecosystem === "PyPI") {
-    // Never look a PyPI question up on npm: same names are different packages (002 FR-001).
-    return { kind: "unknown_package", reason: `PyPI packages are not resolved yet (${requested.package})` };
-  }
+  // Never look a PyPI question up on npm: same names are different packages (002 FR-001).
+  if (requested.ecosystem === "PyPI") return resolvePypi(retrieval, requested);
   const registry = await fetchDocument(retrieval, registryUrl(requested.package), {
     headers: { accept: "application/json" },
     toText: reducePackument,
@@ -170,4 +180,88 @@ export function defaultFrom(
   const below = versions.filter((v) => semver.prerelease(v) === null && semver.lt(v, bound));
   if (below.length === 0) return { kind: "none", reason: `name the "from" version: no stable release below ${bound}` };
   return { kind: "ok", version: below[below.length - 1] };
+}
+
+/**
+ * PyPI (002 FR-002 to FR-004). Versions in the packument are already semver (pypi.ts); a requested version is
+ * exact under PEP 440 equality (`3` is 3.0.0, never a range), and one outside the supported subset is refused.
+ * The returned request carries semver forms for the pipeline; answer.ts shows PyPI's spelling.
+ */
+async function resolvePypi(retrieval: Retrieval, requested: Requested): Promise<ResolveResult> {
+  const registry = await fetchDocument(retrieval, pypiUrl(requested.package), {
+    headers: { accept: "application/json" },
+    toText: reducePypiProject,
+  });
+  if (registry === null) return { kind: "unknown_package", reason: `no PyPI project named ${requested.package}` };
+  const packument = Packument.parse(JSON.parse(registry.text));
+  if (packument.versions.length === 0 && (packument.unordered ?? []).length === 0) {
+    return { kind: "unknown_package", reason: `${packument.name} has no published versions on PyPI` };
+  }
+  const request: NormalizedRequest = {
+    ecosystem: "PyPI",
+    package: packument.name,
+    fromRequested: requested.fromRequested,
+    toRequested: requested.toRequested,
+    fromResolved: null,
+    toResolved: null,
+    fromAssumed: false,
+  };
+  for (const spec of [requested.toRequested, requested.fromRequested]) {
+    if (spec !== null && toSemver(spec) === null) {
+      return { kind: "unsupported_version", reason: unsupportedReason(spec), request: pypiSpelling(request, packument), registry };
+    }
+  }
+  const published = (spec: string): string | null => {
+    const mapped = toSemver(spec)!;
+    return packument.versions.includes(mapped) ? mapped : null;
+  };
+
+  const to = published(requested.toRequested);
+  if (to === null) {
+    return { kind: "version_missing", reason: missingReason(packument.name, requested.toRequested, packument.versions).replace("published version", "PyPI release"), request: pypiSpelling(request, packument), registry };
+  }
+  request.toResolved = to;
+
+  let from: string;
+  if (requested.fromRequested !== null) {
+    const found = published(requested.fromRequested);
+    if (found === null) {
+      return { kind: "version_missing", reason: missingReason(packument.name, requested.fromRequested, packument.versions).replace("published version", "PyPI release"), request: pypiSpelling(request, packument), registry };
+    }
+    from = found;
+  } else {
+    // A yanked release or one with no files is never what someone has installed.
+    const skipped = new Set([...(packument.yanked ?? []), ...(packument.noFiles ?? [])]);
+    const assumed = defaultFrom(packument.versions.filter((v) => !skipped.has(v)), to);
+    if (assumed.kind === "none") return { kind: "needs_clarification", reason: assumed.reason, request: pypiSpelling(request, packument), registry };
+    from = assumed.version;
+    request.fromAssumed = true;
+  }
+  request.fromResolved = from;
+
+  if (!semver.lt(from, to)) {
+    return { kind: "needs_clarification", reason: `the "from" version ${from} is not lower than the target ${to}`, request: pypiSpelling(request, packument), registry };
+  }
+  return { kind: "ok", request, targetReleasedAt: packument.time[to] ?? null, versions: packument.versions, packument, registry };
+}
+
+/** The request as PyPI spells the versions (`3.1`, not `3.1.0`); the pipeline keeps the semver forms. */
+export function pypiSpelling(request: NormalizedRequest, packument: Packument): NormalizedRequest {
+  const spell = (version: string | null) => (version === null ? null : packument.spelling?.[version] ?? version);
+  return { ...request, fromResolved: spell(request.fromResolved), toResolved: spell(request.toResolved) };
+}
+
+function unsupportedReason(version: string): string {
+  const rule = /!/.test(version)
+    ? "it has an epoch"
+    : /\+/.test(version)
+      ? "it is a local version"
+      : /dev/i.test(version)
+        ? "it is a development release"
+        : /post|rev|[0-9]r[0-9]*$|-r$|[0-9]-[0-9]+$/i.test(version)
+          ? "it is a post release"
+          : /^v?\d+(\.\d+){3,}/.test(version)
+            ? "it has more than three release parts"
+            : "it is outside the PEP 440 subset this miner orders";
+  return `PyPI version ${version} is not supported: ${rule}`;
 }
