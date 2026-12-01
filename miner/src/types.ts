@@ -14,7 +14,7 @@ const isoTimestamp = z.string().datetime({ offset: true });
 const sha256Hex = z.string().regex(/^[0-9a-f]{64}$/);
 
 export const NormalizedRequest = z.object({
-  ecosystem: z.literal("npm"),
+  ecosystem: z.enum(["npm", "PyPI"]),
   package: z.string().min(1),
   fromRequested: z.string().nullable(),
   toRequested: z.string().nullable(),

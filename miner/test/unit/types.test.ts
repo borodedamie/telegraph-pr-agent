@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { stubAnswer } from "../../src/stub.js";
-import { Answer, ChangeItem } from "../../src/types.js";
+import { Answer, ChangeItem, NormalizedRequest } from "../../src/types.js";
+
+describe("NormalizedRequest ecosystem (002 FR-009)", () => {
+  const request = { package: "werkzeug", fromRequested: "2.3.8", toRequested: "3.0.6", fromResolved: "2.3.8", toResolved: "3.0.6", fromAssumed: false };
+  it("accepts npm and PyPI, nothing else", () => {
+    expect(NormalizedRequest.safeParse({ ...request, ecosystem: "npm" }).success).toBe(true);
+    expect(NormalizedRequest.safeParse({ ...request, ecosystem: "PyPI" }).success).toBe(true);
+    expect(NormalizedRequest.safeParse({ ...request, ecosystem: "pypi" }).success).toBe(false);
+  });
+});
 
 const source = {
   id: "s1",

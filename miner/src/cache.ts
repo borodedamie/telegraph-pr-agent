@@ -211,9 +211,17 @@ export function isCacheable(answer: Answer): boolean {
 /** How long a repeat skips retrieval: an edited source or a new advisory reaches the answer at most this late. */
 export const REPEAT_POINTER_TTL_SEC = 3_600;
 
-/** Keyed by the question as parsed, before any upstream request, so a repeat needs no retrieval to find its answer. */
-export function repeatKey(parsed: { package: string; fromRequested: string | null; toRequested: string }, processingVersion: string): string {
-  const identity = canonicalJson({ package: parsed.package, fromRequested: parsed.fromRequested, toRequested: parsed.toRequested, processingVersion });
+/**
+ * Keyed by the question as parsed, before any upstream request, so a repeat needs no retrieval to find its answer.
+ * PyPI keys include the ecosystem (`requests` on npm and on PyPI are different packages); npm keys are unchanged
+ * from before PyPI support (002 research R6), so no cached npm answer is lost.
+ */
+export function repeatKey(
+  parsed: { ecosystem?: "npm" | "PyPI"; package: string; fromRequested: string | null; toRequested: string },
+  processingVersion: string
+): string {
+  const ecosystem = parsed.ecosystem === "PyPI" ? { ecosystem: "PyPI" } : {};
+  const identity = canonicalJson({ ...ecosystem, package: parsed.package, fromRequested: parsed.fromRequested, toRequested: parsed.toRequested, processingVersion });
   return `repeat:${sha256Hex(identity)}`;
 }
 

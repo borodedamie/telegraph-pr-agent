@@ -35,11 +35,14 @@ Paths are relative to `miner/` unless they start with `bot/`.
 
 **Purpose**: npm baseline, versions, names, request type, cache keys.
 
-- [ ] T005 Save the current npm fixture answers as a baseline and add a test that compares them byte for byte, in test/unit/npm-regression.test.ts; run the live npm benchmark once and keep outcome and item count per case in bench/npm-baseline.json (FR-010, SC-003)
-- [ ] T006 [P] Write PEP 440 tests in test/unit/pep440.test.ts. Supported: `3` → `3.0.0`, `3.1` → `3.1.0`, `v3.1` → `3.1.0`, `01.02` → `1.2.0`, `2.0.0rc1` → `2.0.0-rc.1`, `2.0.0c1` → `2.0.0-rc.1`, `1.0pre2`/`1.0preview2` → `1.0.0-rc.2`, `1.0b2`, `1.0-beta.2`, `1.0.0_alpha3`, `1.0a` → `1.0.0-alpha.0`. Unsupported (`null`): epochs `1!2.0`; post `1.0.post1`, `1.0post1`, `1.0.post`, `1.0post2`, `1.0-post2`, `1.0_post2`, `1.0.post-2`, `1.0-1`, `1.0r1`, `1.0-r`, `1.0rev1`; dev `1.0.dev3`, `1.0dev`, `1.0-dev2`, `1.0_dev2`, `1.0.dev`; combined `1.0rc1.post1`, `1.0a1.dev1`; local `1.0+local`; four parts `1.2.3.4`. Bounds: `9007199254740991.0` maps, `9007199254740992.0` is `null`; a mapped string over 256 characters is `null`. Release-segment placement for unmappable versions (research R1): `1!2.0` above any range; `1.5.post1` inside 1.0 → 2.0; `1.0.post1` with `from` 1.0 and `2.0.dev1` with `to` 2.0 "may be in range"; `0.9.post1` and `2.1.dev1` outside. Names: `Flask_SQLAlchemy`, `flask.sqlalchemy` → `flask-sqlalchemy`
-- [ ] T007 Implement `toSemver(version)`, `comparePep440(a, b)`, `normalizePep440(version)` (for exact matching) and `canonicalName(name)` in src/pep440.ts (research R1, R3); T006 passes
-- [ ] T008 [P] Widen `NormalizedRequest.ecosystem` to `"npm" | "PyPI"` in src/types.ts and update test/unit/types.test.ts
-- [ ] T009 [P] Add `ecosystem` to the `repeatKey` identity only for PyPI in src/cache.ts (research R6); tests in test/unit/cache.test.ts: npm keys equal today's, npm and PyPI with the same name and versions differ
+- [x] T005 Save the current npm fixture answers as a baseline and add a test that compares them byte for byte, in test/unit/npm-regression.test.ts; run the live npm benchmark once and keep outcome and item count per case in bench/npm-baseline.json (FR-010, SC-003)
+  - Fixture half done: 7 npm cases (zod with and without model, got, no notes, monorepo, missing version, not a package) plus every cache key written, snapshotted in test/unit/__snapshots__/npm-baseline.json before any `src` change, fixed clock; wall-clock stamps (`retrievedAt`, OSV "checked at") are blanked because retrieval does not use `deps.now`. **Live half deferred to T031**: the benchmark calls the deployed miner, which buys model extraction, so it is a paid run needing approval.
+- [x] T006 [P] Write PEP 440 tests in test/unit/pep440.test.ts. Supported: `3` → `3.0.0`, `3.1` → `3.1.0`, `v3.1` → `3.1.0`, `01.02` → `1.2.0`, `2.0.0rc1` → `2.0.0-rc.1`, `2.0.0c1` → `2.0.0-rc.1`, `1.0pre2`/`1.0preview2` → `1.0.0-rc.2`, `1.0b2`, `1.0-beta.2`, `1.0.0_alpha3`, `1.0a` → `1.0.0-alpha.0`. Unsupported (`null`): epochs `1!2.0`; post `1.0.post1`, `1.0post1`, `1.0.post`, `1.0post2`, `1.0-post2`, `1.0_post2`, `1.0.post-2`, `1.0-1`, `1.0r1`, `1.0-r`, `1.0rev1`; dev `1.0.dev3`, `1.0dev`, `1.0-dev2`, `1.0_dev2`, `1.0.dev`; combined `1.0rc1.post1`, `1.0a1.dev1`; local `1.0+local`; four parts `1.2.3.4`. Bounds: `9007199254740991.0` maps, `9007199254740992.0` is `null`; a mapped string over 256 characters is `null`. Release-segment placement for unmappable versions (research R1): `1!2.0` above any range; `1.5.post1` inside 1.0 → 2.0; `1.0.post1` with `from` 1.0 and `2.0.dev1` with `to` 2.0 "may be in range"; `0.9.post1` and `2.1.dev1` outside. Names: `Flask_SQLAlchemy`, `flask.sqlalchemy` → `flask-sqlalchemy`
+  - 49 tests; the length bound applies to the input (a mapped string cannot exceed it once leading zeros are dropped). Also covers `isPypiName` and SQLAlchemy's real `2.0.5.post1` placement.
+- [x] T007 Implement `toSemver(version)`, `comparePep440(a, b)`, `normalizePep440(version)` (for exact matching) and `canonicalName(name)` in src/pep440.ts (research R1, R3); T006 passes
+  - Changed: no `normalizePep440`; exact list matching is `toSemver` equality (research R8 updated). Added `placeUnordered` (R1 placement) and `isPypiName` (R6).
+- [x] T008 [P] Widen `NormalizedRequest.ecosystem` to `"npm" | "PyPI"` in src/types.ts and update test/unit/types.test.ts
+- [x] T009 [P] Add `ecosystem` to the `repeatKey` identity only for PyPI in src/cache.ts (research R6); tests in test/unit/cache.test.ts: npm keys equal today's, npm and PyPI with the same name and versions differ
 
 **Checkpoint**: `pnpm --filter ./miner test` passes, T005 included. No processing version bump (research R7).
 
@@ -97,7 +100,7 @@ Paths are relative to `miner/` unless they start with `bot/`.
 
 - [ ] T027 [P] [US3] Tests in test/unit/osv.test.ts and test/unit/affected.test.ts (research R8): list only (an advisory with no range, `from` in the list); ECOSYSTEM ranges only; both present (affected if either says so); unmappable range event → `unknown`
 - [ ] T028 [US3] (after T025, same `answer.ts`) Add an `ecosystem` parameter to `advisoriesFor()`, the query and the `affected` filter in src/sources/osv.ts; pass it from src/answer.ts
-- [ ] T029 [US3] For PyPI, check the explicit `versions` list with `normalizePep440` and map range events through `toSemver`; an unmappable event keeps returning `null` (→ `unknown`) in src/affected.ts
+- [ ] T029 [US3] For PyPI, check the explicit `versions` list by `toSemver` equality and map range events through `toSemver`; an unmappable event keeps returning `null` (→ `unknown`) in src/affected.ts
 
 ---
 
