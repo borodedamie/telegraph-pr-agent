@@ -1,0 +1,64 @@
+# Research: PyPI release answers
+
+Date: 2026-12-01. Values below come from the miner code on `upstream/main` (c1110e7) and from the public formats named. Re-check PyPI and OSV responses when recording fixtures (T002–T004).
+
+## R1. Version ordering: PEP 440 mapped onto semver
+
+- **Decision**: `pep440.ts` maps a PEP 440 version to a semver string for ordering and keeps the original for display. Supported subset, and nothing else:
+  - release: one to three parts, optional `v`, leading zeros dropped (`01.2` → `1.2.0`); `N` → `N.0.0`, `N.M` → `N.M.0`;
+  - pre-release: `a`/`alpha` → `-alpha.K`, `b`/`beta` → `-beta.K`, `rc`/`c`/`pre`/`preview` → `-rc.K`; separators `.`, `-`, `_` or none; missing `K` is `0`.
+  - Unsupported, mapped to `null`: epochs (`1!2.0`); post releases in every spelling (`.postN`, `-N`, `rN`, `revN`, `postN`); dev releases (`.devN`); local versions (`+x`); four or more release parts (`1.2.3.4`, valid PEP 440 but not orderable as semver).
+  - A requested version that maps to `null` gives `out_of_scope` with the reason ("1!2.0 uses an epoch, which this miner does not order"); `not_found` and `needs_clarification` would misstate what happened. A release inside the range that maps to `null` is listed as not covered and makes coverage partial.
+- **Rationale**: the whole miner (`coverage.ts`, `affected.ts`, `github.ts`, `match.ts`, `render.ts`, `extract/model.ts`) orders with `semver`. A mapping at the boundary leaves all of it unchanged. Upgrades the bot asks about are between stable releases, which almost always fit.
+- **Alternatives**: `@renovatebot/pep440` (already a bot dependency, Apache-2.0): complete, but every `semver.*` call would need an ecosystem switch. Kept as fallback, needs approval.
+
+## R2. PyPI project data
+
+- **Decision**: `GET https://pypi.org/pypi/<name>/json`. Reduce to `{ name: info.name, versions, time, "dist-tags": { latest: info.version }, repository, homepage, yanked }`. `time[v]` is the earliest `upload_time_iso_8601` among the release's files; a release with no files has no time. `yanked` lists versions whose files are all yanked. 404 → `unknown_package`; 5xx or timeout → `temporarily_unavailable`.
+- **Rationale**: same shape as the npm packument, so `github.ts` (which reads `packument.time[from]`, `name`, `homepage`) works unchanged.
+- **Alternatives**: the Simple API (PEP 691) has no project links; libraries.io needs a key.
+
+## R3. Canonical names
+
+- **Decision**: PEP 503 normalisation (`lowercase`, runs of `-`, `_`, `.` → `-`) for the request URL and cache keys; the answer names `info.name` as PyPI spells it.
+- **Rationale**: `Flask-SQLAlchemy` and `flask_sqlalchemy` are one project; cache entries must not split.
+
+## R4. Source repository
+
+- **Decision**: look through `info.project_urls` in this order: keys matching `source`, `repository`, `code`, `github`, then `changelog`/`changes`/`release notes`, then `homepage`, then `info.home_page`. Take the first URL whose host is `github.com` and whose path has an owner and a repository. Convert it to the packument `repository` form `{ type: "git", url }`.
+- **Rationale**: the npm path already derives the repository with `repoIdentity()`; reusing it keeps one GitHub code path.
+- **Alternatives**: following docs links to find GitHub: unbounded, skipped.
+
+## R5. Changelogs
+
+- **Decision**: a separate `PYPI_CHANGELOG_NAMES` list, used only for PyPI requests, in this order (first match wins, files never combined): `CHANGES.rst`, `CHANGELOG.rst`, `HISTORY.rst`, `NEWS.rst`, `CHANGES.md`, `CHANGELOG.md`, `HISTORY.md`, `CHANGES.txt`, `docs/changes.rst`, `docs/changelog.rst`, `docs/history.rst`. A PyPI-only heading matcher in `match.ts` accepts a leading `Version ` and RST underlines of `=`, `-`, `~` or `^`; versions in headings go through R1. npm keeps `CHANGELOG_NAMES` and today's matcher untouched.
+- **Rationale**: `werkzeug` and `flask` use `CHANGES.rst` with `Version 3.0.0` / `-------------`; `urllib3` uses `CHANGES.rst` with `2.0.0 (2023-04-26)` / `==================`. Keeping the changes PyPI-only means npm answers cannot change (FR-010).
+- **Alternative rejected**: one shared list for both ecosystems: would change npm answers for packages with only an `.rst` changelog and force a processing version bump and a full cache rebuild.
+
+## R6. Ecosystem in the question and in cache keys
+
+- **Decision**: markers `PyPI`, `pypi.org`, `Python package` (case-insensitive) set PyPI; `pip` is not a marker because it is also a package name; `npm` sets npm; both → `needs_clarification`. The markers are filler words for name finding. PyPI names follow PEP 508 (`[A-Za-z0-9._-]`, no scopes). `repeatKey` today hashes only package and versions (`cache.ts:215`): it adds `ecosystem` to the identity only when the ecosystem is PyPI, so every npm key stays the same. `answerKey` hashes the whole `NormalizedRequest`, which already carries `ecosystem: "npm"`, so npm keys are unchanged there too.
+- **Rationale**: without the ecosystem in `repeatKey`, "requests 2.31.0 → 2.32.0" on npm and PyPI would share an answer.
+
+## R7. Processing version
+
+- **Decision**: no bump; stays `p10`.
+- **Rationale**: npm processing is unchanged (R5, R6), and PyPI answers have no old cache entries to invalidate. A bump would rebuild every npm answer for nothing and need a production setting change.
+
+## R8. OSV
+
+- **Decision**: query `{ package: { ecosystem: "PyPI", name: canonical }, version }`; filter `affected` entries by ecosystem `PyPI`. For each entry:
+  1. **Explicit list** (`affected[].versions`): a version is affected when its normalised PEP 440 string is in the list. This is an exact match, independent of ordering. Only `from` and `to` are checked, and both are inside the R1 subset (an unsupported requested version ends in `out_of_scope` first).
+  2. **Ranges** (`ECOSYSTEM`): events mapped with R1; an unmappable event keeps today's `null` → `unknown`.
+  3. **Both present**: affected if either says so; `unknown` only if the list does not contain the version and a range could not be evaluated.
+- **Rationale**: OSV allows an advisory to give only the list, only ranges, or both; reading only ranges would miss list-only advisories. `affected.ts` already returns `null` for non-semver events.
+
+## R9. GitHub failures versus missing sources
+
+- **Decision**: three cases, kept apart. No repository link or no release material in the repository → `not_found` with the reason. A GitHub timeout, 5xx or rate limit with nothing else read → `temporarily_unavailable` (not billed, 001 R11). Some sources read and one failed → today's `optionalSourceFailed`, partial coverage.
+- **Rationale**: a failed request is not evidence that release notes do not exist. The miner already tracks `optionalSourceFailed` (`answer.ts`); the PyPI path must reach it the same way.
+
+## R10. Billing of `temporarily_unavailable`
+
+- **Decision**: rely on 001 R11 (`status_path: outcome`, with `temporarily_unavailable` outside `success_values`); add a fixture test that the PyPI outage path returns that outcome with status 200.
+- **Note**: the "model unavailable" replies from 7310082 were billed because that miner's own registration evidently does not declare a failure status; it is not evidence about 7314. A live check needs a real outage and is not planned.

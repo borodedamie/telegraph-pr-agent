@@ -1,0 +1,37 @@
+# Data model: PyPI release answers
+
+Changes to [001 data model](../001-package-release-miner/data-model.md) only.
+
+## NormalizedRequest
+
+| Field | Before | After |
+| --- | --- | --- |
+| `ecosystem` | `"npm"` | `"npm" \| "PyPI"` |
+| `package` | npm name | npm name, or PyPI name as PyPI spells it (`info.name`); lookup and cache keys use the PEP 503 form |
+| `fromResolved`, `toResolved` | semver | the published spelling (`3.1`, `2.0.0rc1`); ordering uses the R1 mapping. Change items' `version` uses the same spelling, so the bot must compare PyPI versions by PEP 440, not semver |
+
+Validation: for PyPI, `fromResolved` and `toResolved` must map to semver (R1); otherwise the answer is `out_of_scope` with a reason naming the version and the unsupported rule. A published version that does not exist is still `not_found`, as for npm.
+
+## PyPI project record (new, reduced and hashed)
+
+| Field | Source | Notes |
+| --- | --- | --- |
+| `name` | `info.name` | display name |
+| `versions` | keys of `releases` | every published version, as spelled |
+| `time` | earliest `upload_time_iso_8601` per release | missing for releases without files |
+| `dist-tags.latest` | `info.version` | |
+| `repository` | first GitHub URL from `project_urls`, then `home_page` (R4) | `{ type: "git", url }` or `null` |
+| `homepage` | `project_urls.Homepage` or `home_page` | used by `findSiteGuide` |
+| `yanked` | versions whose files are all yanked | never a default "from" |
+
+The record has the packument fields `github.ts` reads, so the type `Packument` gains only the optional `yanked`.
+
+## ReleaseSource
+
+Unchanged. For PyPI the `registry` source URL is `https://pypi.org/pypi/<name>/json`, trust `official`.
+
+## Cache keys
+
+- `answerKey`: unchanged code; the request carries the ecosystem, and npm requests already hashed `ecosystem: "npm"`, so npm keys do not change.
+- `repeatKey`: adds `ecosystem` to the hashed identity only for PyPI; npm keys do not change.
+- Processing version stays `p10` (research R7).
