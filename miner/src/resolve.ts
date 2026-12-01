@@ -72,12 +72,17 @@ export type ResolveResult =
   | { kind: "version_missing"; reason: string; request: NormalizedRequest; registry: SourceDocument };
 
 export interface Requested {
+  ecosystem?: "npm" | "PyPI";
   package: string;
   fromRequested: string | null;
   toRequested: string;
 }
 
 export async function resolve(retrieval: Retrieval, requested: Requested): Promise<ResolveResult> {
+  if (requested.ecosystem === "PyPI") {
+    // Never look a PyPI question up on npm: same names are different packages (002 FR-001).
+    return { kind: "unknown_package", reason: `PyPI packages are not resolved yet (${requested.package})` };
+  }
   const registry = await fetchDocument(retrieval, registryUrl(requested.package), {
     headers: { accept: "application/json" },
     toText: reducePackument,

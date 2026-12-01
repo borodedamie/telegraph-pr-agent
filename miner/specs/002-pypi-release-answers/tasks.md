@@ -54,9 +54,12 @@ Paths are relative to `miner/` unless they start with `bot/`.
 
 **Independent Test**: parse tests for every row of contracts/question-and-answer.md; all existing parse tests unchanged.
 
-- [ ] T010 [P] [US2] Add parse tests for the contract's question table (PyPI markers, npm marker, both → `needs_clarification`, no marker → npm) in test/unit/parse.test.ts
-- [ ] T011 [US2] Return `ecosystem` from `parse()`; detect `PyPI`, `pypi.org`, `Python package`, `npm` (not `pip`, a package name); treat markers as filler; for PyPI accept names matching `^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$` (tests: `-flask` and `flask-` rejected) and PEP 440 versions in src/parse.ts
-- [ ] T012 [US2] Pass the parsed ecosystem through `answer()` to the request and the repeat key in src/answer.ts
+- [x] T010 [P] [US2] Add parse tests for the contract's question table (PyPI markers, npm marker, both → `needs_clarification`, no marker → npm) in test/unit/parse.test.ts
+  - Also: PEP 440 spellings outside the subset reach the resolver unchanged; a marker inside a name (`pypi-utils`, `npm-check`) is not a marker. Three existing `toEqual` assertions gained `ecosystem: "npm"`.
+- [x] T011 [US2] Return `ecosystem` from `parse()`; detect `PyPI`, `pypi.org`, `Python package`, `npm` (not `pip`, a package name); treat markers as filler; for PyPI accept names matching `^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$` (tests: `-flask` and `flask-` rejected) and PEP 440 versions in src/parse.ts
+  - npm keeps its exact version, name and filler rules (`NPM_RULES`); PyPI rules are a second set chosen by the marker.
+- [x] T012 [US2] Pass the parsed ecosystem through `answer()` to the request and the repeat key in src/answer.ts
+  - No `answer.ts` edit needed: the parse result carries `ecosystem` into `repeatKey()` and `resolve()`. Until T021, `resolve()` answers a PyPI question with `unknown_package` instead of looking it up on npm; test/unit/answer.pypi.test.ts checks no npm URL is fetched and npm's cached answer is not served.
 
 **Checkpoint**: T005 still passes.
 

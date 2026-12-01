@@ -1,7 +1,10 @@
 // Turns a free-form question into a package and requested versions (FR-002). Deterministic, no model.
+import { isPypiName } from "./pep440.js";
+
+export type Ecosystem = "npm" | "PyPI";
 
 export type ParseResult =
-  | { kind: "ok"; package: string; fromRequested: string | null; toRequested: string }
+  | { kind: "ok"; ecosystem: Ecosystem; package: string; fromRequested: string | null; toRequested: string }
   | { kind: "needs_clarification"; reason: string }
   | { kind: "out_of_scope"; reason: string };
 
@@ -21,6 +24,25 @@ const FILLER = new Set([
 // Signals that the question is about a package even when no version is named.
 const PACKAGE_TALK = /\b(npm|package|upgrade|upgrading|migrat\w*|breaking|changelog|release|version|deprecat\w*)\b/i;
 
+// PyPI (002 FR-001, research R6). "pip" is not a marker: it is also a package. No marker means npm, as before.
+// A marker stands alone: `pypi-utils` or `npm-check` are package names, not markers.
+const PYPI_MARKER = /(?<![\w-])pypi(?:\.org)?(?![\w-])|(?<![\w-])python\s+package(?![\w-])/i;
+const NPM_MARKER = /(?<![\w-])npm(?![\w-])/i;
+// Any PEP 440 spelling, including ones outside the supported subset, so the resolver can refuse them by name.
+const PYPI_VERSION = /^v?(?:\d+!)?\d+(?:\.\d+)*(?:[-_.]?(?:alpha|a|beta|b|preview|pre|rc|c|post|rev|r|dev)[-_.]?\d*)*(?:-\d+)?(?:\+[a-z0-9.]+)?$/i;
+const PYPI_FILLER = new Set([...FILLER, "pypi", "pypi.org", "python"]);
+
+interface Rules {
+  ecosystem: Ecosystem;
+  isVersion: (token: string) => boolean;
+  isName: (word: string) => boolean;
+  filler: Set<string>;
+}
+
+// The npm rules are exactly the ones used before PyPI support (FR-010).
+const NPM_RULES: Rules = { ecosystem: "npm", isVersion: (t) => VERSION.test(t), isName: (w) => NPM_NAME.test(w), filler: FILLER };
+const PYPI_RULES: Rules = { ecosystem: "PyPI", isVersion: (t) => PYPI_VERSION.test(t), isName: isPypiName, filler: PYPI_FILLER };
+
 function cleanToken(raw: string): string {
   // Trailing sentence punctuation, and quotes or brackets around a word; a version keeps its inner dots.
   return raw.replace(/^[("'`\[]+/, "").replace(/[)"'`\],;:!?]+$/, "").replace(/\.+$/, "");
@@ -31,21 +53,26 @@ export function parse(query: string): ParseResult {
     .replace(/\s*(?:→|->|=>|⇒)\s*/g, " to ")
     .replace(/(\d)\.\.(?=v?\d)/g, "$1 to ")
     .trim();
+  const pypi = PYPI_MARKER.test(text);
+  if (pypi && NPM_MARKER.test(text)) {
+    return { kind: "needs_clarification", reason: "the question names both npm and PyPI; ask about one of them" };
+  }
+  const rules = pypi ? PYPI_RULES : NPM_RULES;
   const tokens = text.split(/\s+/).map(cleanToken).filter((t) => t !== "");
 
   const versions: { value: string; index: number }[] = [];
   const namedVersions: { name: string; value: string; index: number }[] = [];
   tokens.forEach((token, index) => {
     const at = NAME_AT_VERSION.exec(token);
-    if (at && VERSION.test(at[2])) namedVersions.push({ name: at[1].toLowerCase(), value: at[2], index });
-    else if (VERSION.test(token) && !isCount(tokens, index)) versions.push({ value: token, index });
+    if (at && rules.isVersion(at[2])) namedVersions.push({ name: at[1].toLowerCase(), value: at[2], index });
+    else if (rules.isVersion(token) && !isCount(tokens, index)) versions.push({ value: token, index });
   });
 
   const all = [...namedVersions.map((v) => ({ value: v.value, index: v.index })), ...versions].sort(
     (a, b) => a.index - b.index
   );
 
-  const packageName = findPackage(tokens, namedVersions, all[0]?.index);
+  const packageName = findPackage(tokens, namedVersions, all[0]?.index, rules);
   if (packageName === null) {
     if (all.length === 0 && !PACKAGE_TALK.test(text)) {
       return { kind: "out_of_scope", reason: "the question does not name a software package" };
@@ -53,7 +80,7 @@ export function parse(query: string): ParseResult {
     if (namedVersions.length > 0) {
       return { kind: "needs_clarification", reason: "the question names more than one package" };
     }
-    return { kind: "needs_clarification", reason: "name the npm package and the target version" };
+    return { kind: "needs_clarification", reason: `name the ${rules.ecosystem} package and the target version` };
   }
   if (all.length === 0) return { kind: "needs_clarification", reason: `name the target version of ${packageName}` };
   if (all.length > 2) return { kind: "needs_clarification", reason: "the question names more than two versions" };
@@ -64,13 +91,13 @@ export function parse(query: string): ParseResult {
     if (word === "from" || word === "after" || word === "since") {
       return { kind: "needs_clarification", reason: `name the target version of ${packageName}` };
     }
-    return { kind: "ok", package: packageName, fromRequested: null, toRequested: stripV(all[0].value) };
+    return { kind: "ok", ecosystem: rules.ecosystem, package: packageName, fromRequested: null, toRequested: stripV(all[0].value) };
   }
 
   let [from, to] = all;
   // "to 4.0.0 from 3.23.8", "4.0.0 from 3.23.8"
   if (before(to.index) === "from" && before(from.index) !== "from") [from, to] = [to, from];
-  return { kind: "ok", package: packageName, fromRequested: stripV(from.value), toRequested: stripV(to.value) };
+  return { kind: "ok", ecosystem: rules.ecosystem, package: packageName, fromRequested: stripV(from.value), toRequested: stripV(to.value) };
 }
 
 // "the 3 breaking changes": a bare integer used as a count, not a version.
@@ -98,19 +125,20 @@ function stripV(version: string): string {
 function findPackage(
   tokens: string[],
   namedVersions: { name: string }[],
-  firstVersionIndex: number | undefined
+  firstVersionIndex: number | undefined,
+  rules: Rules
 ): string | null {
   if (namedVersions.length > 0) {
     const names = new Set(namedVersions.map((v) => v.name));
-    if (names.size > 1 || !NPM_NAME.test(namedVersions[0].name)) return null;
+    if (names.size > 1 || !rules.isName(namedVersions[0].name)) return null;
     return namedVersions[0].name;
   }
   if (firstVersionIndex === undefined) return null;
   for (let i = firstVersionIndex - 1; i >= 0; i--) {
-    // npm names are lowercase; "React" in prose means the package react.
+    // npm names are lowercase; "React" in prose means the package react. PyPI names are case-insensitive.
     const word = tokens[i].toLowerCase();
-    if (FILLER.has(word)) continue;
-    return NPM_NAME.test(word) && !VERSION.test(word) ? word : null;
+    if (rules.filler.has(word)) continue;
+    return rules.isName(word) && !rules.isVersion(word) ? word : null;
   }
   return null;
 }

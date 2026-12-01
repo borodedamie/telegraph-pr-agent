@@ -5,6 +5,7 @@ describe("parse", () => {
   it("reads an exact from/to pair", () => {
     expect(parse("What changed in zod from 3.23.8 to 4.0.0?")).toEqual({
       kind: "ok",
+      ecosystem: "npm",
       package: "zod",
       fromRequested: "3.23.8",
       toRequested: "4.0.0",
@@ -20,6 +21,7 @@ describe("parse", () => {
   it("reads a scoped name", () => {
     expect(parse("Breaking changes upgrading @tanstack/react-query to 5.0.0")).toEqual({
       kind: "ok",
+      ecosystem: "npm",
       package: "@tanstack/react-query",
       fromRequested: null,
       toRequested: "5.0.0",
@@ -35,6 +37,7 @@ describe("parse", () => {
   it("reads a target-only question", () => {
     expect(parse("What breaks if I upgrade zod to 4.0.0?")).toEqual({
       kind: "ok",
+      ecosystem: "npm",
       package: "zod",
       fromRequested: null,
       toRequested: "4.0.0",
@@ -66,5 +69,41 @@ describe("parse", () => {
 
   it("marks questions about something else out of scope", () => {
     expect(parse("What is the weather in Paris?")).toMatchObject({ kind: "out_of_scope" });
+  });
+});
+
+describe("parse: ecosystem from the question (002 US2, contracts/question-and-answer.md)", () => {
+  it.each([
+    ["What changed in the PyPI package werkzeug from 2.3.8 to 3.0.6?", "werkzeug", "2.3.8", "3.0.6"],
+    ["What changed in werkzeug from 2.3.8 to 3.0.6 on pypi.org?", "werkzeug", "2.3.8", "3.0.6"],
+    ["Python package urllib3 1.26.20 → 2.5.0 breaking changes", "urllib3", "1.26.20", "2.5.0"],
+    ["What changed in the PyPI package pip from 23.3 to 24.0?", "pip", "23.3", "24.0"],
+    ["What changed in the PyPI package Flask_SQLAlchemy from 2.5.1 to 3.1.1?", "flask_sqlalchemy", "2.5.1", "3.1.1"],
+  ])("%s → PyPI %s", (question, name, from, to) => {
+    expect(parse(question)).toEqual({ kind: "ok", ecosystem: "PyPI", package: name, fromRequested: from, toRequested: to });
+  });
+
+  it("keeps PEP 440 spellings so unsupported ones reach the resolver", () => {
+    expect(parse("What changed in the PyPI package werkzeug from 2.3.8 to 3.0.0rc1?")).toMatchObject({ toRequested: "3.0.0rc1" });
+    expect(parse("What changed in the PyPI package sqlalchemy from 1.4.54 to 2.0.5.post1?")).toMatchObject({ toRequested: "2.0.5.post1" });
+    expect(parse("What changed in the PyPI package foo from 1!1.0 to 1!2.0?")).toMatchObject({ fromRequested: "1!1.0", toRequested: "1!2.0" });
+  });
+
+  it("treats no marker, or an npm marker, as npm", () => {
+    expect(parse("What changed in zod from 3.23.8 to 4.0.0?")).toMatchObject({ ecosystem: "npm", package: "zod" });
+    expect(parse("What changed in the npm package zod from 3.23.8 to 4.0.0?")).toMatchObject({ ecosystem: "npm", package: "zod" });
+  });
+
+  it("does not read a marker inside a package name", () => {
+    expect(parse("What changed in pypi-utils from 1.0.0 to 2.0.0?")).toMatchObject({ ecosystem: "npm", package: "pypi-utils" });
+    expect(parse("What changed in the PyPI package npm-check from 1.0 to 2.0?")).toMatchObject({ ecosystem: "PyPI", package: "npm-check" });
+  });
+
+  it("asks which one when both are named", () => {
+    expect(parse("requests 2.31.0 to 2.32.0 on npm or PyPI?")).toMatchObject({ kind: "needs_clarification" });
+  });
+
+  it("rejects names that do not start and end with a letter or digit", () => {
+    expect(parse("What changed in the PyPI package flask- from 2.0 to 3.0?")).toMatchObject({ kind: "needs_clarification" });
   });
 });
