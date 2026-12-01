@@ -16,10 +16,11 @@ Free-form, as today. The ecosystem comes from a marker word:
 
 ### Questions in each Python tool's form (US5, SC-006)
 
-All of these mean Werkzeug 2.3.8 → 3.0.6 and must give the same request and the same change list:
+Each tool form is an input adapter: all of these mean Werkzeug 2.3.8 → 3.0.6 and must give the same normalised request (PyPI, `werkzeug`, from 2.3.8, target constraint) and the same change list:
 
 | Question | Tool form |
 | --- | --- |
+| `What changed in the PyPI package werkzeug from 2.3.8 to 3.0.6?` | plain PyPI |
 | `I have werkzeug 2.3.8; what breaks with uv add "werkzeug>=3.0,<3.1"?` | uv command, PEP 440 range |
 | `poetry add werkzeug@~3.0.6 — we are on 2.3.8, what changes?` | Poetry command, tilde (`~3.0.6` is `>=3.0.6,<3.1.0`) |
 | `pyproject.toml has "werkzeug>=2.3,<2.4"; what changes moving to werkzeug==3.0.6?` | PEP 621 line |
@@ -28,8 +29,15 @@ All of these mean Werkzeug 2.3.8 → 3.0.6 and must give the same request and th
 | `poetry.lock has werkzeug 2.3.8, target 3.0.6` | `poetry.lock` |
 | `requirements.txt: werkzeug[watchdog]==2.3.8; python_version >= "3.8" → 3.0.6` | requirement line with extras and marker |
 | `pip install "werkzeug~=3.0.0" from werkzeug==2.3.8` | pip command, compatible release |
+| `Pipfile has werkzeug = "==2.3.8"; pipenv install werkzeug==3.0.6 — what breaks?` | Pipenv |
+| `Pipfile.lock: "werkzeug": {"version": "==2.3.8"} → 3.0.6` | `Pipfile.lock` entry |
+| `pdm add "werkzeug>=3.0.6,<3.1" — pdm.lock has werkzeug 2.3.8` | PDM command and `pdm.lock` |
+| `[tool.hatch.envs.default] dependencies = ["werkzeug==2.3.8"]; moving to 3.0.6` | Hatch environment |
+| `pylock.toml: name = "werkzeug" version = "2.3.8" → werkzeug==3.0.6` | PEP 751 lockfile entry |
 
-Note: a range resolves to the highest release that satisfies it on the day asked, so `^3.0` means the newest 3.x (3.1.x today), not 3.0.6. SC-006 uses bounded forms (`<3.1`, `~3.0.6`, `~=3.0.0`, `~2.3`) so every row resolves to 2.3.8 → 3.0.6 against the recorded release list.
+Also tested: a package named like a tool (`What changed in the PyPI package uv from 0.4.0 to 0.5.0?` asks about uv; the same for `pip`, `poetry`, `hatch`, `pdm`).
+
+A range resolves to the highest published PyPI candidate satisfying it under the miner's rules (research R11), on the day asked; this is not a reproduction of the tool's resolver, which also weighs Python version, platform, other dependencies and indexes. So `^3.0` means the newest 3.x (3.1.x today), not 3.0.6. SC-006 uses bounded forms (`<3.1`, `~3.0.6`, `~=3.0.0`, `~2.3`) so every row resolves to 2.3.8 → 3.0.6 against the recorded release list.
 
 Out of scope: `conda install werkzeug=3.0.6`, `environment.yml`, `werkzeug @ git+https://…`, `--index-url https://private…`.
 

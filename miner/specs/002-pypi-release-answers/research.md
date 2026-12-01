@@ -82,7 +82,7 @@ Date: 2026-12-01. Values below come from the miner code on `upstream/main` (c111
 
 ## R11. Version constraints from Python tools (US5, FR-014)
 
-- **Decision**: a constraint becomes a set of intervals over the mapped versions (R1); the answer resolves to the highest published release in it that has files and is not yanked, with pre-releases only when the constraint names one.
+- **Decision**: a constraint becomes a set of intervals over the mapped versions (R1); the answer resolves to the **highest published PyPI candidate** in it that has files and is not yanked. Pre-releases follow PEP 440: excluded unless the constraint names one, **or no final release satisfies the constraint**, in which case the highest satisfying pre-release is the candidate. This is candidate selection for one package, not a reproduction of pip's, uv's or Poetry's resolver (which also weigh Python version, platform, other dependencies and indexes); answers say "candidate".
 
   | Form | Tool | Meaning |
   | --- | --- | --- |
@@ -102,33 +102,45 @@ Date: 2026-12-01. Values below come from the miner code on `upstream/main` (c111
   | `2.3.*`, `*` | Poetry | wildcard; `*` is any release |
   | `a, b` | both | intersection |
 
-- **Rationale**: the same upgrade is asked as `poetry add werkzeug@^3.0`, `uv add "werkzeug>=3,<4"` or `pip install "werkzeug~=3.0"`; each must give the release the tool would install.
+- **Rationale**: the same upgrade is asked as `poetry add werkzeug@^3.0`, `uv add "werkzeug>=3,<4"` or `pip install "werkzeug~=3.0"`; each must give the same candidate. A lockfile version in the question is taken exactly, with no resolution.
 - **Alternatives**: answering only exact pins: misses most uv and Poetry questions.
 
 ## R12. Reading Python tool forms in a question (US5, FR-013, FR-015)
 
-- **Markers**: commands (`uv add`, `uv pip install`, `pip install`, `pip3 install`, `python -m pip install`, `poetry add`, `pipenv install`, `pdm add`), tool names (`uv`, `Poetry`, `Pipenv`, `PDM`, `Hatch`) except in the package position, and file names (`pyproject.toml`, `uv.lock`, `poetry.lock`, `requirements*.txt`, `Pipfile`, `Pipfile.lock`, `pdm.lock`). npm markers or npm files in the same question → `needs_clarification`.
-- **Lines**: PEP 508 requirement (`name[extras] specifier ; marker`), Poetry `name = "constraint"` or `name = { version = "constraint", ... }`, `poetry add name@constraint`, and lockfile entries (`name = "…"` followed by `version = "…"`).
+- **One request**: every form below is an adapter producing the same normalised request (ecosystem, PEP 503 name, from version, target constraint); nothing downstream knows which tool was named.
+- **Markers**: commands (`uv add`, `uv pip install`, `pip install`, `pip3 install`, `python -m pip install`, `poetry add`, `pipenv install`, `pdm add`), tool names (`uv`, `Poetry`, `Pipenv`, `PDM`, `Hatch`) except in the package position, and file names (`pyproject.toml`, `hatch.toml`, `uv.lock`, `poetry.lock`, `pdm.lock`, `pylock.toml`, `requirements*.txt`, `Pipfile`, `Pipfile.lock`). npm markers or npm files in the same question → `needs_clarification`.
+- **Lines**: PEP 508 requirement (`name[extras] specifier ; marker`); Poetry `name = "constraint"` or `name = { version = "constraint", ... }`; `poetry add name@constraint`; Pipfile `name = "==x"` or `{ version = "==x" }`; Hatch `dependencies` / `extra-dependencies` array items (PEP 508); lockfile entries (`name = "…"` followed by `version = "…"` in `uv.lock`, `poetry.lock`, `pdm.lock`, `pylock.toml`; `"name": {"version": "==x"}` in `Pipfile.lock`).
+- **Anything else** is rejected with the reason, not guessed.
 - **Conda** (`conda install`, `mamba install`, `environment.yml`, conda-forge) → `out_of_scope`.
 - **Not PyPI sources** (`git+`, `@ https://`, `path =`, `--index-url`, `--extra-index-url`) → `out_of_scope` naming the source.
 
 ## R13. Python dependency layouts the bot reads (US6, FR-018 to FR-020)
 
-| Layout | Files | Installed version from | Direct dependencies from |
+Supported public-PyPI layouts; everything else is reported as not checked.
+
+| Layout | Files | Version state | Direct dependencies and scope |
 | --- | --- | --- | --- |
-| uv | `uv.lock` + `pyproject.toml` | `uv.lock` `[[package]]` | `[project].dependencies`, `optional-dependencies`, `[dependency-groups]`, `[tool.uv].dev-dependencies` |
-| Poetry | `poetry.lock` + `pyproject.toml` | `poetry.lock` `[[package]]` | `[tool.poetry.dependencies]` and `[tool.poetry.group.*.dependencies]`, or `[project]` (Poetry 2) |
-| PDM | `pdm.lock` + `pyproject.toml` | `pdm.lock` `[[package]]` | `[project]`, `[tool.pdm.dev-dependencies]` |
-| Pipenv | `Pipfile.lock` + `Pipfile` | `Pipfile.lock` `default` / `develop` | `Pipfile` `[packages]`, `[dev-packages]` |
-| Hatch / PEP 621, no lock | `pyproject.toml` | pin, else unpinned (assumed: highest satisfying) | `[project]` |
-| pip | `requirements*.txt`, `requirements/*.txt`, `-r` / `-c` includes | `==` pin, else unpinned | every line |
-| setuptools | `setup.cfg` `install_requires`; `setup.py` literal list | pin, else unpinned | the list |
+| uv | `uv.lock` + `pyproject.toml` | `locked` | `[project].dependencies` (runtime), `optional-dependencies` (optional), `[dependency-groups]` and `[tool.uv].dev-dependencies` (development) |
+| Poetry | `poetry.lock` + `pyproject.toml` | `locked` | `[tool.poetry.dependencies]` (runtime), `[tool.poetry.group.<g>.dependencies]` (development), extras (optional), or `[project]` (Poetry 2) |
+| PDM | `pdm.lock` or `pylock.toml` + `pyproject.toml` | `locked` | `[project]` (runtime, optional), `[tool.pdm.dev-dependencies]` / `[dependency-groups]` (development) |
+| Hatch | `pylock.toml` if present + `pyproject.toml` / `hatch.toml` | `locked`, else `pinned` / `assumed` | `[project]` (runtime, optional), `[tool.hatch.envs.<name>]` `dependencies` and `extra-dependencies` (environment) |
+| PEP 751 | `pylock.toml` | `locked` | the `[project]` it locks |
+| Pipenv | `Pipfile.lock` + `Pipfile` | `locked` | `[packages]` (runtime), `[dev-packages]` (development) |
+| PEP 621, no lock | `pyproject.toml` | `pinned` / `assumed` | `[project]` (runtime, optional) |
+| pip | `requirements*.txt`, `requirements/*.txt`, `-r` includes | `pinned` / `assumed` | each line (runtime unless the file name says dev or test: development) |
+| setuptools | `setup.cfg`; literal `setup.py` | `pinned` / `assumed` | `install_requires` (runtime), `extras_require` (optional) |
+| all | `pyproject.toml` | as above | `[build-system].requires` (build) |
 
-- Parsed with a TOML parser for lockfiles and `pyproject.toml` (a new bot dependency, needs approval) and text rules for the rest. `setup.py` is matched as text for a literal `install_requires=[...]`; anything computed is not checked. Nothing is executed.
-- Monorepos: each directory with its own `pyproject.toml` or requirements file is one project.
+- **Version states**: `locked` from a lockfile; `pinned` from an exact `==` declaration; `assumed` for a range, shown with its highest PyPI candidate (R11) as a candidate only. Advisories on an `assumed` candidate are reported apart and never as findings against the installed version.
+- **`-r` vs `-c`**: a `-r` file adds requirements; a `-c` file only narrows versions of requirements declared elsewhere and adds none.
+- **Markers** (`; python_version < "3.10"`, `sys_platform`) are kept as conditions on the dependency; the scan cannot know the target environment, so it does not drop or evaluate them.
+- **Not checked, with reason**: git, URL, path and private-index sources; `dynamic = ["dependencies"]` in `pyproject.toml`; computed `setup.py`; files in formats not listed.
+- **Buying**: by default only direct `runtime` dependencies in state `locked` or `pinned`; the other scopes and states are listed without a purchase.
+- Lockfiles and `pyproject.toml` / `hatch.toml` are parsed with a TOML parser (a new bot dependency, needs approval); the rest with text rules. Nothing is executed.
+- Monorepos: each directory with its own `pyproject.toml`, `Pipfile` or requirements file is one project.
 
-## R14. Updating lockfiles in PRs (US6, FR-021)
+## R14. Lockfile updates: cut from this feature (US6, FR-021)
 
-- **Decision**: for a lockfile project, the PR updates the constraint in `pyproject.toml` (or `Pipfile`) and regenerates the lockfile with the tool's own command in the Action: `uv lock --upgrade-package <name>`, `poetry lock` (Poetry 2: `poetry lock --regenerate` only if needed), `pdm lock --update-reuse`, `pipenv lock`. The tool is installed by the Action from PyPI at a pinned version.
-- **Risk**: resolving can build source distributions of dependencies, which runs their build code (not the repository's). Mitigation to decide before implementation: run the lock step with no secrets in the environment, network limited to PyPI, and binary-only resolution where the tool supports it (`uv lock` with `--no-build`); if that fails, the PR is not opened and the report says the lockfile must be regenerated by hand.
-- **Alternative**: open PRs only for `requirements.txt` pins and report lockfile projects without a PR. Simpler and safe, but leaves uv and Poetry users with answers and no PR.
+- **Decision**: no lockfile regeneration and no update PRs for lockfile-managed Python projects. The report names the declaration change and the command to regenerate the lockfile locally (`uv lock --upgrade-package <name>`, `poetry update <name>`, `pdm update <name>`, `pipenv update <name>`). PRs stay limited to `requirements*.txt` exact pins, as today.
+- **Rationale**: regeneration runs the package manager in the repository, and even `uv lock --no-build` still builds first-party and editable packages, which runs their build backend, that is repository code. That breaks FR-022.
+- **Later**: automated regeneration as its own feature, with an explicit execution-security model (isolated runner, no secrets, no network but the index, review of what may run).
