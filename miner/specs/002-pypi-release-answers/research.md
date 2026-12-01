@@ -7,14 +7,21 @@ Date: 2026-12-01. Values below come from the miner code on `upstream/main` (c111
 - **Decision**: `pep440.ts` maps a PEP 440 version to a semver string for ordering and keeps the original for display. Supported subset, and nothing else:
   - release: one to three parts, optional `v`, leading zeros dropped (`01.2` → `1.2.0`); `N` → `N.0.0`, `N.M` → `N.M.0`;
   - pre-release: `a`/`alpha` → `-alpha.K`, `b`/`beta` → `-beta.K`, `rc`/`c`/`pre`/`preview` → `-rc.K`; separators `.`, `-`, `_` or none; missing `K` is `0`.
-  - Unsupported, mapped to `null`: epochs (`1!2.0`); post releases in every spelling (`.postN`, `-N`, `rN`, `revN`, `postN`); dev releases (`.devN`); local versions (`+x`); four or more release parts (`1.2.3.4`, valid PEP 440 but not orderable as semver).
-  - A requested version that maps to `null` gives `out_of_scope` with the reason ("1!2.0 uses an epoch, which this miner does not order"); `not_found` and `needs_clarification` would misstate what happened. A release inside the range that maps to `null` is listed as not covered and makes coverage partial.
+  - Bounds: each numeric part at most `Number.MAX_SAFE_INTEGER` and the mapped string at most 256 characters (`MAX_SAFE_INTEGER` and `MAX_LENGTH` in `semver/internal/constants.js`). Anything larger maps to `null`.
+  - Unsupported, mapped to `null`: epochs (`1!2.0`); post releases in every spelling (`.postN`, `postN`, `-postN`, `_postN`, `.post-N`, `.post` with implicit `0`, `-N`, `rN`, `-r`, `revN`); dev releases in every spelling (`.devN`, `devN`, `-devN`, `_devN`, `.dev` with implicit `0`); any combination with a supported suffix (`1.0rc1.post1`, `1.0a1.dev1`); local versions (`+x`); four or more release parts (`1.2.3.4`). Rejecting a feature is fine; reading it as a stable release is not.
+  - A requested version that maps to `null` gives `out_of_scope` with the reason ("1!2.0 uses an epoch, which this miner does not order"); `not_found` and `needs_clarification` would misstate what happened.
+  - **Published versions that map to `null`**: the miner cannot order them, so it does not claim they are inside the range. It places each one by what it can establish. An epoch of 1 or more sorts after every epoch-0 version, so it is above `to` and outside. Otherwise it compares the release segment only (the numbers before any suffix, zero-padded). A segment strictly below `from`'s or strictly above `to`'s is outside and ignored. A segment strictly between them is inside and listed as not covered. A segment equal to `from`'s or `to`'s (`1.0.post1` with `from` 1.0, `2.0.dev1` with `to` 2.0) cannot be ruled in or out, so it is listed as "unordered, may be in range". Either listing makes coverage partial.
 - **Rationale**: the whole miner (`coverage.ts`, `affected.ts`, `github.ts`, `match.ts`, `render.ts`, `extract/model.ts`) orders with `semver`. A mapping at the boundary leaves all of it unchanged. Upgrades the bot asks about are between stable releases, which almost always fit.
 - **Alternatives**: `@renovatebot/pep440` (already a bot dependency, Apache-2.0): complete, but every `semver.*` call would need an ecosystem switch. Kept as fallback, needs approval.
 
 ## R2. PyPI project data
 
-- **Decision**: `GET https://pypi.org/pypi/<name>/json`. Reduce to `{ name: info.name, versions, time, "dist-tags": { latest: info.version }, repository, homepage, yanked }`. `time[v]` is the earliest `upload_time_iso_8601` among the release's files; a release with no files has no time. `yanked` lists versions whose files are all yanked. 404 → `unknown_package`; 5xx or timeout → `temporarily_unavailable`.
+- **Decision**: `GET https://pypi.org/pypi/<name>/json`. Reduce to `{ name: info.name, versions, time, "dist-tags": { latest: info.version }, repository, homepage, yanked }`. `time[v]` is the earliest `upload_time_iso_8601` among the release's files. Three file states, kept apart:
+  - **no files**: no time, not yanked, and not installable, so never picked as a default "from"; still valid when named;
+  - **all files yanked** (at least one file, every one yanked): listed in `yanked`;
+  - **at least one file not yanked**: normal.
+  `yanked` must not be computed as `files.every(f => f.yanked)`, which is `true` for an empty list.
+  404 → the resolver's internal `unknown_package`, which `outcome.ts` turns into the answer outcome `out_of_scope`, as for npm. `unknown_package` is not an answer outcome; the outcome enum is `found`, `not_found`, `needs_clarification`, `out_of_scope`, `temporarily_unavailable`. 5xx or timeout → `temporarily_unavailable`.
 - **Rationale**: same shape as the npm packument, so `github.ts` (which reads `packument.time[from]`, `name`, `homepage`) works unchanged.
 - **Alternatives**: the Simple API (PEP 691) has no project links; libraries.io needs a key.
 
@@ -37,7 +44,7 @@ Date: 2026-12-01. Values below come from the miner code on `upstream/main` (c111
 
 ## R6. Ecosystem in the question and in cache keys
 
-- **Decision**: markers `PyPI`, `pypi.org`, `Python package` (case-insensitive) set PyPI; `pip` is not a marker because it is also a package name; `npm` sets npm; both → `needs_clarification`. The markers are filler words for name finding. PyPI names follow PEP 508 (`[A-Za-z0-9._-]`, no scopes). `repeatKey` today hashes only package and versions (`cache.ts:215`): it adds `ecosystem` to the identity only when the ecosystem is PyPI, so every npm key stays the same. `answerKey` hashes the whole `NormalizedRequest`, which already carries `ecosystem: "npm"`, so npm keys are unchanged there too.
+- **Decision**: markers `PyPI`, `pypi.org`, `Python package` (case-insensitive) set PyPI; `pip` is not a marker because it is also a package name; `npm` sets npm; both → `needs_clarification`. The markers are filler words for name finding. PyPI names must match `^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$` (PEP 508: starts and ends with a letter or digit, no scopes), then are normalised per R3. `repeatKey` today hashes only package and versions (`cache.ts:215`): it adds `ecosystem` to the identity only when the ecosystem is PyPI, so every npm key stays the same. `answerKey` hashes the whole `NormalizedRequest`, which already carries `ecosystem: "npm"`, so npm keys are unchanged there too.
 - **Rationale**: without the ecosystem in `repeatKey`, "requests 2.31.0 → 2.32.0" on npm and PyPI would share an answer.
 
 ## R7. Processing version
@@ -58,7 +65,17 @@ Date: 2026-12-01. Values below come from the miner code on `upstream/main` (c111
 - **Decision**: three cases, kept apart. No repository link or no release material in the repository → `not_found` with the reason. A GitHub timeout, 5xx or rate limit with nothing else read → `temporarily_unavailable` (not billed, 001 R11). Some sources read and one failed → today's `optionalSourceFailed`, partial coverage.
 - **Rationale**: a failed request is not evidence that release notes do not exist. The miner already tracks `optionalSourceFailed` (`answer.ts`); the PyPI path must reach it the same way.
 
-## R10. Billing of `temporarily_unavailable`
+## R10. Which outcomes are billed
 
-- **Decision**: rely on 001 R11 (`status_path: outcome`, with `temporarily_unavailable` outside `success_values`); add a fixture test that the PyPI outage path returns that outcome with status 200.
+- **Registered configuration** (`miner/specs/001-package-release-miner/contracts/telegraph-miner.yaml`, line 29): `status_path: outcome`, `success_values: [found, not_found, needs_clarification, out_of_scope]`. Telegraph's docs (checked in `docs/telegraph/miner-docs-check-2026-11-04.md`) say a value not listed is a failure and is not charged.
+
+  | Outcome | Billed |
+  | --- | --- |
+  | `found`, `not_found`, `needs_clarification` | yes |
+  | `out_of_scope` (unknown package, unsupported version) | **yes** |
+  | `temporarily_unavailable` | no |
+
+- **Consequence**: an unsupported version is a paid "no". The bot must not ask 7314 when the pinned or target version is outside the R1 subset (FR-012, T034); it skips the purchase and says why.
+- **Before deploy (T032)**: re-check that the registration on the node still matches this file; the YAML in the repo is what was registered, but the node is authoritative.
+- **Decision**: add a fixture test that the PyPI outage path returns `temporarily_unavailable` with status 200.
 - **Note**: the "model unavailable" replies from 7310082 were billed because that miner's own registration evidently does not declare a failure status; it is not evidence about 7314. A live check needs a real outage and is not planned.

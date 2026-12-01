@@ -32,4 +32,9 @@ Same schema as 001. Differences for PyPI:
 - For PyPI, the dependency match compares names by PEP 503 form and versions by PEP 440 equality, not exact strings (today: `entry.package === request.package && entry.currentVersion === request.fromResolved`).
 - For PyPI, the change filter orders versions with `@renovatebot/pep440` (already a bot dependency), not `semver.valid` / `semver.gt`, which reject or throw on `3.0` and `2.0.0rc1`.
 - The purchase for a PyPI dependency goes to 7314.
+- The bot does not buy when the pin or target is outside the supported version subset: `out_of_scope` is billed (research R10).
+
+## Billing
+
+`found`, `not_found`, `needs_clarification` and `out_of_scope` are billed; `temporarily_unavailable` is not (registered `success_values`, research R10). An unknown PyPI project is `out_of_scope`, as for npm.
 - `purchase.ts` no longer refuses 7314 for PyPI (`AskFailedError("Miner 7314 supports npm migrations only")`).

@@ -32,7 +32,7 @@ Paths are relative to `miner/` unless they start with `bot/`.
 **Purpose**: npm baseline, versions, names, request type, cache keys.
 
 - [ ] T005 Save the current npm fixture answers as a baseline and add a test that compares them byte for byte, in test/unit/npm-regression.test.ts; run the live npm benchmark once and keep outcome and item count per case in bench/npm-baseline.json (FR-010, SC-003)
-- [ ] T006 [P] Write PEP 440 tests in test/unit/pep440.test.ts. Supported: `3` → `3.0.0`, `3.1` → `3.1.0`, `v3.1` → `3.1.0`, `01.02` → `1.2.0`, `2.0.0rc1` → `2.0.0-rc.1`, `2.0.0c1` → `2.0.0-rc.1`, `1.0pre2`/`1.0preview2` → `1.0.0-rc.2`, `1.0b2`, `1.0-beta.2`, `1.0.0_alpha3`, `1.0a` → `1.0.0-alpha.0`. Unsupported (`null`): `1!2.0`, `1.0.post1`, `1.0-1`, `1.0r1`, `1.0rev1`, `1.0post1`, `1.0.dev3`, `1.0+local`, `1.2.3.4`. Names: `Flask_SQLAlchemy`, `flask.sqlalchemy` → `flask-sqlalchemy`
+- [ ] T006 [P] Write PEP 440 tests in test/unit/pep440.test.ts. Supported: `3` → `3.0.0`, `3.1` → `3.1.0`, `v3.1` → `3.1.0`, `01.02` → `1.2.0`, `2.0.0rc1` → `2.0.0-rc.1`, `2.0.0c1` → `2.0.0-rc.1`, `1.0pre2`/`1.0preview2` → `1.0.0-rc.2`, `1.0b2`, `1.0-beta.2`, `1.0.0_alpha3`, `1.0a` → `1.0.0-alpha.0`. Unsupported (`null`): epochs `1!2.0`; post `1.0.post1`, `1.0post1`, `1.0.post`, `1.0post2`, `1.0-post2`, `1.0_post2`, `1.0.post-2`, `1.0-1`, `1.0r1`, `1.0-r`, `1.0rev1`; dev `1.0.dev3`, `1.0dev`, `1.0-dev2`, `1.0_dev2`, `1.0.dev`; combined `1.0rc1.post1`, `1.0a1.dev1`; local `1.0+local`; four parts `1.2.3.4`. Bounds: `9007199254740991.0` maps, `9007199254740992.0` is `null`; a mapped string over 256 characters is `null`. Release-segment placement for unmappable versions (research R1): `1!2.0` above any range; `1.5.post1` inside 1.0 → 2.0; `1.0.post1` with `from` 1.0 and `2.0.dev1` with `to` 2.0 "may be in range"; `0.9.post1` and `2.1.dev1` outside. Names: `Flask_SQLAlchemy`, `flask.sqlalchemy` → `flask-sqlalchemy`
 - [ ] T007 Implement `toSemver(version)`, `comparePep440(a, b)`, `normalizePep440(version)` (for exact matching) and `canonicalName(name)` in src/pep440.ts (research R1, R3); T006 passes
 - [ ] T008 [P] Widen `NormalizedRequest.ecosystem` to `"npm" | "PyPI"` in src/types.ts and update test/unit/types.test.ts
 - [ ] T009 [P] Add `ecosystem` to the `repeatKey` identity only for PyPI in src/cache.ts (research R6); tests in test/unit/cache.test.ts: npm keys equal today's, npm and PyPI with the same name and versions differ
@@ -48,7 +48,7 @@ Paths are relative to `miner/` unless they start with `bot/`.
 **Independent Test**: parse tests for every row of contracts/question-and-answer.md; all existing parse tests unchanged.
 
 - [ ] T010 [P] [US2] Add parse tests for the contract's question table (PyPI markers, npm marker, both → `needs_clarification`, no marker → npm) in test/unit/parse.test.ts
-- [ ] T011 [US2] Return `ecosystem` from `parse()`; detect `PyPI`, `pypi.org`, `Python package`, `npm` (not `pip`, a package name); treat markers as filler; for PyPI accept PEP 508 names (`[A-Za-z0-9._-]`, no scope) and PEP 440 versions in src/parse.ts
+- [ ] T011 [US2] Return `ecosystem` from `parse()`; detect `PyPI`, `pypi.org`, `Python package`, `npm` (not `pip`, a package name); treat markers as filler; for PyPI accept names matching `^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$` (tests: `-flask` and `flask-` rejected) and PEP 440 versions in src/parse.ts
 - [ ] T012 [US2] Pass the parsed ecosystem through `answer()` to the request and the repeat key in src/answer.ts
 
 **Checkpoint**: T005 still passes.
@@ -63,21 +63,21 @@ Paths are relative to `miner/` unless they start with `bot/`.
 
 ### Tests
 
-- [ ] T013 [P] [US1] Tests for reducing PyPI JSON (versions, earliest upload time, release without files, yanked, repository from `project_urls` in the research R4 order, non-repository GitHub links rejected, homepage) in test/unit/pypi.test.ts
+- [ ] T013 [P] [US1] Tests for reducing PyPI JSON (versions, earliest upload time; the three file states of research R2: no files → not yanked, in `noFiles`, no time; all files yanked → yanked; one file not yanked → normal; repository from `project_urls` in the research R4 order, non-repository GitHub links rejected, homepage) in test/unit/pypi.test.ts
 - [ ] T014 [P] [US1] Tests for PyPI resolution in test/unit/resolve.test.ts: exact, `3.1`, pre-release, default "from" skips yanked, unpublished version → `not_found` naming the closest versions, unsupported requested version (`1!2.0`, `1.0.post1`, `1.2.3.4`) → `out_of_scope` naming the rule, 404 → `unknown_package`, 5xx and timeout → `temporarily_unavailable`
 - [ ] T015 [P] [US1] Tests for the PyPI heading matcher (`Version 3.0.0` over `-----`, `2.0.0 (2023-04-26)` over `=====`, `~` and `^` underlines) and PEP 440 tags (`3.0.0`, `v3.0.0`, `werkzeug-3.0.0`) in test/unit/match.test.ts; plus a test that npm headings parse exactly as before
 - [ ] T016 [P] [US1] Tests for changelog discovery in test/unit/github.test.ts: each of the 11 FR-006 paths is found when it is the only one; with two candidates the earlier one in the list wins and the other is not read; none present → falls through to releases only; npm requests still use the old `CHANGELOG_NAMES`
 - [ ] T017 [US1] Tests for source failures in test/unit/github.test.ts (after T016, same file) (research R9): no repository link → `not_found` with reason; GitHub 5xx/rate limit with nothing read → `temporarily_unavailable` with HTTP 200; one source failed, others read → partial coverage
-- [ ] T018 [P] [US1] End-to-end fixture tests for werkzeug and urllib3 (`found`, excerpts verified) and a range containing an unsupported release (listed as not covered, coverage partial) in test/unit/answer.pypi.test.ts
+- [ ] T018 [P] [US1] End-to-end fixture tests for werkzeug and urllib3 (`found`, excerpts verified) and the research R1 placement rule end to end: `1.5.post1` in 1.0 → 2.0 listed as not covered; `2.0.dev1` with `to` 2.0 listed as "unordered, may be in range"; `0.9.post1` not listed; coverage partial in the first two cases only, in test/unit/answer.pypi.test.ts
 
 ### Implementation
 
 - [ ] T019 [P] [US1] Allow `GET pypi.org` path `^/pypi/[^/]+/json$` with the npm registry's size cap in src/safeFetch.ts; test in test/unit/safeFetch.test.ts
 - [ ] T020 [US1] Implement `pypiUrl(name)` and `reducePypiProject(body)` returning the packument shape plus `yanked` in src/pypi.ts (data-model.md)
-- [ ] T021 [US1] Branch `resolve()` on ecosystem: fetch through `pypiUrl`, order with `comparePep440`, keep PyPI spelling in `fromResolved`/`toResolved`, skip yanked for the default "from", `out_of_scope` for unsupported requested versions, in src/resolve.ts
+- [ ] T021 [US1] Branch `resolve()` on ecosystem: fetch through `pypiUrl`, order with `comparePep440`, keep PyPI spelling in `fromResolved`/`toResolved`, skip yanked and no-file releases for the default "from", `out_of_scope` for unsupported requested versions, in src/resolve.ts
 - [ ] T022 [US1] Add `PYPI_CHANGELOG_NAMES` (FR-006 order, first match wins) used only for PyPI requests in src/sources/github.ts; `CHANGELOG_NAMES` unchanged
 - [ ] T023 [US1] Add a PyPI-only heading matcher (`Version ` prefix, `=`/`-`/`~`/`^` underlines, versions through `toSemver`) and PEP 440 tag matching in src/sources/match.ts; npm matcher unchanged
-- [ ] T024 [US1] Map versions through `toSemver` where src/coverage.ts and src/sources/github.ts compare versions for PyPI requests; unmappable releases are listed as not covered
+- [ ] T024 [US1] Map versions through `toSemver` where src/coverage.ts and src/sources/github.ts compare versions for PyPI requests; place unmappable releases by the research R1 rule (outside, not covered, or "unordered, may be in range")
 - [ ] T025 [US1] Keep GitHub failures apart from missing sources on the PyPI path (research R9), reusing `optionalSourceFailed`, in src/sources/github.ts and src/answer.ts
 - [ ] T026 [US1] Say "PyPI" instead of "npm" in user-facing reasons for PyPI requests in src/resolve.ts and src/render.ts
 
@@ -100,8 +100,8 @@ Paths are relative to `miner/` unless they start with `bot/`.
 ## Phase 6: Docs, benchmark and deploy (miner PR)
 
 - [ ] T030 [P] Document PyPI questions in USAGE.md and README.md: the marker, the supported version subset, what is not covered (non-GitHub projects, epochs, post and dev releases, four-part versions)
-- [ ] T031 Add the 10 PyPI cases, with expected breaking changes whose quotes are checked word for word against their sources, to bench/transitions.json; run `pnpm --filter ./miner bench`; record SC-001, SC-002 and per-case times for SC-004 in bench/report.md; compare the npm cases' outcome and item count with bench/npm-baseline.json on the same day (SC-003)
-- [ ] T032 ⚠ Deploy to Vercel (no environment change); run the quickstart smoke checks against production with the miner key (unpaid, direct to the miner, not through Telegraph)
+- [ ] T031 Add the 10 PyPI cases, with expected breaking changes whose quotes are checked word for word against their sources, to bench/transitions.json; run `pnpm --filter ./miner bench`; record in bench/report.md, per case and in total: found or not, true and false positives, recall and precision of breaking changes against the SC-001 thresholds (80% recall, 90% precision, set before the run), excerpt verification failures (SC-002, must be 0) and times (SC-004); compare the npm cases' outcome and item count with bench/npm-baseline.json on the same day (SC-003)
+- [ ] T032 ⚠ Re-check on the node that 7314's registration still lists `success_values: [found, not_found, needs_clarification, out_of_scope]` (research R10); deploy to Vercel (no environment change); run the quickstart smoke checks against production with the miner key (unpaid, direct to the miner, not through Telegraph)
 
 ---
 
@@ -111,10 +111,10 @@ Paths are relative to `miner/` unless they start with `bot/`.
 
 **Independent Test**: bot unit tests for the question, the routing to 7314 and the answer match.
 
-- [ ] T033 [P] [US4] Tests in bot/test/action-miner-assessment.test.ts and bot/test/action-purchase.test.ts: the PyPI question text; the purchase for a Python dependency goes to miner `7314` and the accepted answer is the one from that purchase; no npm-only refusal; pin `Flask_SQLAlchemy==3.0.0` matches an answer naming `Flask-SQLAlchemy` 3.0; changes at `3.1` and `2.0.0rc1` are kept or dropped by PEP 440 order without throwing
-- [ ] T034 [US4] Add "the PyPI package" to `migrationPrompt` for PyPI, accept `ecosystem: "npm" | "PyPI"` in `migrationAnswer`, compare PyPI names by PEP 503 form and versions by PEP 440 equality, and filter PyPI change versions with `@renovatebot/pep440` instead of `semver` in bot/src/miner-assessment.ts; remove the 7314 npm-only refusal and send `migrationPrompt` for PyPI in bot/src/purchase.ts
+- [ ] T033 [P] [US4] Tests in bot/test/action-miner-assessment.test.ts and bot/test/action-purchase.test.ts: the PyPI question text; the purchase for a Python dependency goes to miner `7314` and the accepted answer is the one from that purchase; no npm-only refusal; pin `Flask_SQLAlchemy==3.0.0` matches an answer naming `Flask-SQLAlchemy` 3.0; change versions are filtered from exclusive, to inclusive, without throwing: a change at `from` dropped, at `to` kept, `3.0` and `3.0.0` equal, an intermediate `2.0.0rc1` ordered between `1.9` and `2.0`; a pin or target outside the FR-003 subset (`1.0.post1`) is not bought
+- [ ] T034 [US4] Add "the PyPI package" to `migrationPrompt` for PyPI, accept `ecosystem: "npm" | "PyPI"` in `migrationAnswer`, compare PyPI names by PEP 503 form and versions by PEP 440 equality, and filter PyPI change versions with `@renovatebot/pep440` instead of `semver` (from exclusive, to inclusive) in bot/src/miner-assessment.ts; skip the purchase, with the reason in the run summary, when the pin or target is outside the FR-003 subset; remove the 7314 npm-only refusal and send `migrationPrompt` for PyPI in bot/src/purchase.ts
 - [ ] T035 [P] [US4] Update the "Works with" note and Limitations for Python in README.md (root)
-- [ ] T036 ⚠ Two paid purchases through Telegraph, about 0.04 test USDC in total: urllib3 and werkzeug as pinned in `borodedamie/content-place-api`; record both receipts in the README evidence index (SC-005)
+- [ ] T036 ⚠ Only after T031 meets SC-001 and the unpaid T032 smoke checks give useful, correctly scoped urllib3 and werkzeug answers: two paid purchases through Telegraph, about 0.04 test USDC in total: urllib3 and werkzeug as pinned in `borodedamie/content-place-api`; record both receipts in the README evidence index (SC-005)
 
 ---
 

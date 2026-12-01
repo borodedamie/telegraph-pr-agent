@@ -22,9 +22,10 @@ Validation: for PyPI, `fromResolved` and `toResolved` must map to semver (R1); o
 | `dist-tags.latest` | `info.version` | |
 | `repository` | first GitHub URL from `project_urls`, then `home_page` (R4) | `{ type: "git", url }` or `null` |
 | `homepage` | `project_urls.Homepage` or `home_page` | used by `findSiteGuide` |
-| `yanked` | versions whose files are all yanked | never a default "from" |
+| `yanked` | versions with at least one file, all of them yanked | never a default "from"; a release with no files is not yanked |
+| `noFiles` | versions with no files | no time; never a default "from" |
 
-The record has the packument fields `github.ts` reads, so the type `Packument` gains only the optional `yanked`.
+The record has the packument fields `github.ts` reads, so the type `Packument` gains only the optional `yanked` and `noFiles`.
 
 ## ReleaseSource
 
