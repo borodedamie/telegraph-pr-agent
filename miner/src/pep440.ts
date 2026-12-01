@@ -81,3 +81,123 @@ export function canonicalName(name: string): string {
 export function isPypiName(name: string): boolean {
   return /^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$/.test(name);
 }
+
+// --- Constraints (002 US5, research R11) ---
+
+/** One clause of a PEP 440 specifier set or a Poetry constraint, tested against a semver form. */
+type Clause = (version: string, original: string) => boolean;
+
+export interface Constraint {
+  clauses: Clause[];
+  /** A clause names a pre-release (`>=2.0rc1`), which lets pre-releases match (PEP 440). */
+  namesPre: boolean;
+}
+
+const release = (v: string) => `${semver.major(v)}.${semver.minor(v)}.${semver.patch(v)}`;
+const parts = (text: string) => text.replace(/^v/i, "").split(/[-_.]?(?:alpha|a|beta|b|preview|pre|rc|c)/i)[0].split(".");
+
+/** `==2.3.*`: the release segment starts with the given parts; pre-releases of those releases included. */
+function prefixClause(prefix: string[]): Clause {
+  return (v) => {
+    const own = [semver.major(v), semver.minor(v), semver.patch(v)];
+    return prefix.every((p, i) => own[i] === Number(p));
+  };
+}
+
+/** `>=low, <high` in semver forms; `high` excludes its own pre-releases, as PEP 440 `<` does. */
+function rangeClause(low: string, high: string | null): Clause {
+  return (v) => semver.gte(v, low) && (high === null || (semver.lt(v, high) && !(semver.prerelease(v) !== null && release(v) === high)));
+}
+
+/** The upper bound of a Poetry caret: the first non-zero part given is bumped (`^0.2.3` → 0.3.0). */
+function caretUpper(given: number[]): string {
+  const index = given.findIndex((n) => n !== 0);
+  const bump = index === -1 ? given.length - 1 : index;
+  const upper = [0, 0, 0];
+  for (let i = 0; i < bump; i++) upper[i] = given[i];
+  upper[bump] = given[bump] + 1;
+  return upper.join(".");
+}
+
+function parseClause(raw: string): { clause: Clause; pre: boolean } | null {
+  const text = raw.trim();
+  if (text === "*") return { clause: () => true, pre: false };
+  const match = /^(===|==|!=|~=|<=|>=|<|>|\^|~)?\s*(.+)$/.exec(text);
+  if (match === null) return null;
+  const [, op = "", value] = match;
+  if (op === "===") return { clause: (_v, original) => original === value, pre: false };
+  if (/^v?\d+(?:\.\d+)*\.\*$/i.test(value)) {
+    if (op !== "" && op !== "==" && op !== "!=") return null;
+    const prefix = prefixClause(value.replace(/^v/i, "").replace(/\.\*$/, "").split("."));
+    return { clause: op === "!=" ? (v, o) => !prefix(v, o) : prefix, pre: false };
+  }
+  const mapped = toSemver(value);
+  if (mapped === null) return null;
+  const pre = semver.prerelease(mapped) !== null;
+  const given = parts(value).map(Number);
+  switch (op) {
+    case "":
+    case "==":
+      return { clause: (v) => semver.eq(v, mapped), pre };
+    case "!=":
+      return { clause: (v) => !semver.eq(v, mapped), pre };
+    case ">=":
+      return { clause: (v) => semver.gte(v, mapped), pre };
+    case ">":
+      return { clause: (v) => semver.gt(v, mapped), pre };
+    case "<=":
+      return { clause: (v) => semver.lte(v, mapped), pre };
+    case "<":
+      // PEP 440: `<V` excludes pre-releases of V unless V is one.
+      return { clause: (v) => semver.lt(v, mapped) && (pre || semver.prerelease(v) === null || release(v) !== release(mapped)), pre };
+    case "~=": {
+      // `~=2.3` is `>=2.3, ==2.*`; `~=2.3.1` is `>=2.3.1, ==2.3.*`. Needs at least two release parts.
+      if (given.length < 2) return null;
+      const prefix = prefixClause(given.slice(0, -1).map(String));
+      return { clause: (v, o) => semver.gte(v, mapped) && prefix(v, o), pre };
+    }
+    case "^":
+      return { clause: rangeClause(mapped, caretUpper(given)), pre };
+    case "~": {
+      // Poetry: `~2.3.1` and `~2.3` stay below 2.4.0; `~2` stays below 3.0.0.
+      const upper = given.length >= 2 ? `${given[0]}.${given[1] + 1}.0` : `${given[0] + 1}.0.0`;
+      return { clause: rangeClause(mapped, upper), pre };
+    }
+  }
+  return null;
+}
+
+/** A PEP 440 specifier set or a Poetry constraint (comma-joined clauses), or null when it is neither. */
+export function parseConstraint(text: string): Constraint | null {
+  const pieces = text.split(",").map((p) => p.trim()).filter((p) => p !== "");
+  if (pieces.length === 0) return null;
+  const clauses: Clause[] = [];
+  let namesPre = false;
+  for (const piece of pieces) {
+    const parsed = parseClause(piece);
+    if (parsed === null) return null;
+    clauses.push(parsed.clause);
+    namesPre ||= parsed.pre;
+  }
+  return { clauses, namesPre };
+}
+
+/**
+ * The highest published PyPI candidate satisfying a constraint, under the miner's rules: versions in `skip`
+ * (yanked, no files) never count, and pre-releases only when the constraint names one or no final release
+ * satisfies it (PEP 440). This is candidate selection for one package, not a package manager's resolution.
+ */
+export function highestSatisfying(
+  constraint: Constraint,
+  versions: string[],
+  skip: Set<string>,
+  spelling: Record<string, string> = {}
+): string | null {
+  const satisfying = versions
+    .filter((v) => !skip.has(v))
+    .filter((v) => constraint.clauses.every((clause) => clause(v, spelling[v] ?? v)))
+    .sort(semver.compare);
+  const finals = satisfying.filter((v) => semver.prerelease(v) === null);
+  if (constraint.namesPre || finals.length === 0) return satisfying.at(-1) ?? null;
+  return finals.at(-1) ?? null;
+}

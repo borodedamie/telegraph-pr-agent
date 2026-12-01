@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { canonicalName, comparePep440, isPypiName, placeUnordered, toSemver } from "../../src/pep440.js";
+import { readFileSync } from "node:fs";
+import { canonicalName, comparePep440, highestSatisfying, isPypiName, parseConstraint, placeUnordered, toSemver } from "../../src/pep440.js";
 
 describe("toSemver: the supported PEP 440 subset (002 research R1)", () => {
   it.each([
@@ -81,5 +82,64 @@ describe("names (research R3, R6)", () => {
     expect(isPypiName("-flask")).toBe(false);
     expect(isPypiName("flask-")).toBe(false);
     expect(isPypiName("@scope/pkg")).toBe(false);
+  });
+});
+
+describe("constraints and candidates (002 US5, research R11)", () => {
+  const werkzeug = JSON.parse(readFileSync(new URL("../fixtures/pypi/werkzeug.json", import.meta.url), "utf8")) as { releases: Record<string, unknown[]> };
+  const published = Object.keys(werkzeug.releases).map(toSemver).filter((v): v is string => v !== null);
+  const pick = (text: string, versions = published, skip: string[] = []) => {
+    const constraint = parseConstraint(text);
+    if (constraint === null) throw new Error(`not a constraint: ${text}`);
+    return highestSatisfying(constraint, versions, new Set(skip));
+  };
+
+  it.each([
+    ["==2.3.8", "2.3.8"],
+    ["==2.3.*", "2.3.8"],
+    ["!=3.1.9", "3.1.8"],
+    [">=2.3,<3", "2.3.8"],
+    [">2.3.7, <=3.0.1", "3.0.1"],
+    ["~=2.3", "2.3.8"],
+    ["~=3.0.0", "3.0.6"],
+    ["~=2.0", "2.3.8"],
+    ["===2.3.8", "2.3.8"],
+    ["^3.0", "3.1.9"],
+    ["^2.3.1", "2.3.8"],
+    ["~2.3", "2.3.8"],
+    ["~3.0.6", "3.0.6"],
+    ["~2", "2.3.8"],
+    ["2.3.*", "2.3.8"],
+    ["*", "3.1.9"],
+    [">=2.3,<3.1, !=3.0.6", "3.0.5"],
+  ])("%s → %s on werkzeug's release list", (text, expected) => {
+    expect(pick(text)).toBe(expected);
+  });
+
+  it("applies Poetry caret to 0.x versions", () => {
+    const versions = ["0.2.3", "0.2.9", "0.3.0", "0.0.3", "0.0.4", "1.0.0"];
+    expect(pick("^0.2.3", versions)).toBe("0.2.9");
+    expect(pick("^0.0.3", versions)).toBe("0.0.3");
+  });
+
+  it("excludes pre-releases unless named, or unless only a pre-release satisfies (PEP 440)", () => {
+    const versions = ["1.0.0", "2.0.0-rc.1", "2.0.0"];
+    expect(pick(">=1.0", versions)).toBe("2.0.0");
+    expect(pick(">=1.0,<2.0", versions)).toBe("1.0.0");
+    expect(pick(">=2.0rc1", ["1.0.0", "2.0.0-rc.1"])).toBe("2.0.0-rc.1");
+    // Only a pre-release satisfies and none is named: PEP 440 accepts it.
+    expect(pick(">1.0", ["1.0.0", "2.0.0-rc.1"])).toBe("2.0.0-rc.1");
+    // `<2.0` excludes 2.0's own pre-releases even then.
+    expect(pick("<2.0", ["2.0.0-rc.1"])).toBeNull();
+  });
+
+  it("skips yanked and file-less releases, and answers null when nothing satisfies", () => {
+    expect(pick(">=3.1", published, ["3.1.9"])).toBe("3.1.8");
+    expect(pick(">=9")).toBeNull();
+  });
+
+  it("refuses text that is not a constraint", () => {
+    expect(parseConstraint(">=banana")).toBeNull();
+    expect(parseConstraint("2.3.8 or 3.0")).toBeNull();
   });
 });

@@ -2,7 +2,7 @@
 import semver from "semver";
 import { z } from "zod";
 import { canonicalJson } from "./cache.js";
-import { toSemver } from "./pep440.js";
+import { highestSatisfying, parseConstraint, toSemver } from "./pep440.js";
 import { pypiUrl, reducePypiProject } from "./pypi.js";
 import { fetchDocument, type Retrieval, type SourceDocument } from "./sources/fetch.js";
 import type { NormalizedRequest } from "./types.js";
@@ -206,32 +206,45 @@ async function resolvePypi(retrieval: Retrieval, requested: Requested): Promise<
     toResolved: null,
     fromAssumed: false,
   };
-  for (const spec of [requested.toRequested, requested.fromRequested]) {
-    if (spec !== null && toSemver(spec) === null) {
-      return { kind: "unsupported_version", reason: unsupportedReason(spec), request: pypiSpelling(request, packument), registry };
+  // A yanked release or one with no files is never what someone has installed, nor a candidate for a range.
+  const skipped = new Set([...(packument.yanked ?? []), ...(packument.noFiles ?? [])]);
+  // An exact version (`2.3.8`, `==2.3.8`, a lockfile's) must be published as written, yanked or not; a PEP 440 or
+  // Poetry constraint becomes the highest PyPI candidate satisfying it (US5, research R11).
+  type Picked = { kind: "ok"; version: string; fromConstraint: boolean } | { kind: "missing"; reason: string } | { kind: "unsupported"; reason: string };
+  const pick = (spec: string): Picked => {
+    const exact = toSemver(spec.replace(/^===?/, ""));
+    if (exact !== null) {
+      return packument.versions.includes(exact)
+        ? { kind: "ok", version: exact, fromConstraint: false }
+        : { kind: "missing", reason: missingReason(packument.name, spec.replace(/^===?/, ""), packument.versions).replace("published version", "PyPI release") };
     }
-  }
-  const published = (spec: string): string | null => {
-    const mapped = toSemver(spec)!;
-    return packument.versions.includes(mapped) ? mapped : null;
+    const constraint = parseConstraint(spec);
+    if (constraint === null) return { kind: "unsupported", reason: unsupportedReason(spec) };
+    const candidate = highestSatisfying(constraint, packument.versions, skipped, packument.spelling ?? {});
+    if (candidate === null) {
+      const latest = packument.versions.filter((v) => !skipped.has(v) && semver.prerelease(v) === null).at(-1);
+      return { kind: "missing", reason: `${packument.name} has no PyPI release satisfying ${spec}${latest ? `; the latest release is ${packument.spelling?.[latest] ?? latest}` : ""}` };
+    }
+    return { kind: "ok", version: candidate, fromConstraint: true };
   };
+  const failed = (picked: Exclude<Picked, { kind: "ok" }>): ResolveResult =>
+    picked.kind === "unsupported"
+      ? { kind: "unsupported_version", reason: picked.reason, request: pypiSpelling(request, packument), registry }
+      : { kind: "version_missing", reason: picked.reason, request: pypiSpelling(request, packument), registry };
 
-  const to = published(requested.toRequested);
-  if (to === null) {
-    return { kind: "version_missing", reason: missingReason(packument.name, requested.toRequested, packument.versions).replace("published version", "PyPI release"), request: pypiSpelling(request, packument), registry };
-  }
+  const pickedTo = pick(requested.toRequested);
+  const pickedFrom = requested.fromRequested === null ? null : pick(requested.fromRequested);
+  for (const picked of [pickedTo, pickedFrom]) if (picked !== null && picked.kind === "unsupported") return failed(picked);
+  if (pickedTo.kind !== "ok") return failed(pickedTo);
+  const to = pickedTo.version;
   request.toResolved = to;
 
   let from: string;
-  if (requested.fromRequested !== null) {
-    const found = published(requested.fromRequested);
-    if (found === null) {
-      return { kind: "version_missing", reason: missingReason(packument.name, requested.fromRequested, packument.versions).replace("published version", "PyPI release"), request: pypiSpelling(request, packument), registry };
-    }
-    from = found;
+  if (pickedFrom !== null) {
+    if (pickedFrom.kind !== "ok") return failed(pickedFrom);
+    from = pickedFrom.version;
+    request.fromAssumed = pickedFrom.fromConstraint;
   } else {
-    // A yanked release or one with no files is never what someone has installed.
-    const skipped = new Set([...(packument.yanked ?? []), ...(packument.noFiles ?? [])]);
     const assumed = defaultFrom(packument.versions.filter((v) => !skipped.has(v)), to);
     if (assumed.kind === "none") return { kind: "needs_clarification", reason: assumed.reason, request: pypiSpelling(request, packument), registry };
     from = assumed.version;

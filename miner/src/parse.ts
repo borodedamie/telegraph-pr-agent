@@ -1,5 +1,5 @@
 // Turns a free-form question into a package and requested versions (FR-002). Deterministic, no model.
-import { isPypiName } from "./pep440.js";
+import { canonicalName, isPypiName } from "./pep440.js";
 
 export type Ecosystem = "npm" | "PyPI";
 
@@ -24,12 +24,29 @@ const FILLER = new Set([
 // Signals that the question is about a package even when no version is named.
 const PACKAGE_TALK = /\b(npm|package|upgrade|upgrading|migrat\w*|breaking|changelog|release|version|deprecat\w*)\b/i;
 
-// PyPI (002 FR-001, research R6). "pip" is not a marker: it is also a package. No marker means npm, as before.
-// A marker stands alone: `pypi-utils` or `npm-check` are package names, not markers.
+// PyPI (002 FR-001, FR-013, research R6, R12). The bare word "pip" is not a marker: it is also a package; the
+// command `pip install` is. No marker means npm, as before. A marker stands alone: `pypi-utils` or `npm-check`
+// are package names, not markers.
 const PYPI_MARKER = /(?<![\w-])pypi(?:\.org)?(?![\w-])|(?<![\w-])python\s+package(?![\w-])/i;
 const NPM_MARKER = /(?<![\w-])npm(?![\w-])/i;
-// Any PEP 440 spelling, including ones outside the supported subset, so the resolver can refuse them by name.
-const PYPI_VERSION = /^v?(?:\d+!)?\d+(?:\.\d+)*(?:[-_.]?(?:alpha|a|beta|b|preview|pre|rc|c|post|rev|r|dev)[-_.]?\d*)*(?:-\d+)?(?:\+[a-z0-9.]+)?$/i;
+// Python install commands and dependency files (US5).
+const PY_COMMAND = /(?<![\w-])(?:uv\s+add|uv\s+pip\s+install|pip3?\s+install|python3?\s+-m\s+pip\s+install|poetry\s+add|pipenv\s+install|pdm\s+add)(?![\w-])/i;
+const PY_FILE = /(?<![\w-])(?:pyproject\.toml|hatch\.toml|uv\.lock|poetry\.lock|pdm\.lock|pylock(?:\.[\w-]+)?\.toml|requirements[\w.-]*\.txt|Pipfile(?:\.lock)?)(?![\w-])/i;
+const NPM_FILE = /(?<![\w-])(?:package(?:-lock)?\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml)(?![\w-])/i;
+// A tool name is a marker unless it is the package asked about, which a version follows ("poetry from 1.0 to 2.0").
+const TOOL_NAME = /(?<![\w-])(uv|poetry|pipenv|pdm|hatch)(?![\w-])/gi;
+// Conda packages are not PyPI releases (FR-016).
+const CONDA = /(?<![\w-])(?:conda|mamba)\s+install(?![\w-])|(?<![\w-])environment\.ya?ml(?![\w-])|(?<![\w-])conda-forge(?![\w-])/i;
+// Sources that are not public PyPI (FR-016).
+const NOT_PYPI_SOURCE: [RegExp, string][] = [
+  [/git\+[a-z]+:\/\//i, "a git repository"],
+  [/(?<![\w-])@\s*https?:\/\//i, "a URL"],
+  [/--(?:extra-)?index-url(?![\w-])/i, "a package index other than public PyPI"],
+  [/(?<![\w.-])path\s*=\s*["']/i, "a local path"],
+];
+// Any PEP 440 spelling, including ones outside the supported subset, so the resolver can refuse them by name, with an
+// optional PEP 440 or Poetry operator in front (`^2.3`, `>=2.3`).
+const PYPI_VERSION = /^(?:===|==|!=|~=|<=|>=|<|>|\^|~)?v?(?:\d+!)?\d+(?:\.(?:\d+|\*))*(?:[-_.]?(?:alpha|a|beta|b|preview|pre|rc|c|post|rev|r|dev)[-_.]?\d*)*(?:-\d+)?(?:\+[a-z0-9.]+)?$/i;
 const PYPI_FILLER = new Set([...FILLER, "pypi", "pypi.org", "python"]);
 
 interface Rules {
@@ -53,9 +70,19 @@ export function parse(query: string): ParseResult {
     .replace(/\s*(?:→|->|=>|⇒)\s*/g, " to ")
     .replace(/(\d)\.\.(?=v?\d)/g, "$1 to ")
     .trim();
-  const pypi = PYPI_MARKER.test(text);
-  if (pypi && NPM_MARKER.test(text)) {
+  if (CONDA.test(text)) {
+    return { kind: "out_of_scope", reason: "conda packages are not PyPI releases; this miner answers npm and PyPI packages" };
+  }
+  const pypi = PYPI_MARKER.test(text) || PY_COMMAND.test(text) || PY_FILE.test(text) || hasToolNameMarker(text);
+  if (pypi && (NPM_MARKER.test(text) || NPM_FILE.test(text))) {
     return { kind: "needs_clarification", reason: "the question names both npm and PyPI; ask about one of them" };
+  }
+  if (pypi) {
+    for (const [pattern, source] of NOT_PYPI_SOURCE) {
+      if (pattern.test(text)) return { kind: "out_of_scope", reason: `the dependency comes from ${source}, not from public PyPI` };
+    }
+    const fromForms = parsePythonForms(text);
+    if (fromForms !== null) return fromForms;
   }
   const rules = pypi ? PYPI_RULES : NPM_RULES;
   const tokens = text.split(/\s+/).map(cleanToken).filter((t) => t !== "");
@@ -141,4 +168,97 @@ function findPackage(
     return rules.isName(word) && !rules.isVersion(word) ? word : null;
   }
   return null;
+}
+
+// --- Python tool forms (002 US5, research R12) ---
+// Each form is an input adapter: it yields a package and a version or constraint, and together they become the
+// same request as "What changed in the PyPI package X from A to B?".
+
+function hasToolNameMarker(text: string): boolean {
+  for (const match of text.matchAll(TOOL_NAME)) {
+    const rest = text.slice(match.index! + match[0].length);
+    if (!/^\s+(?:from\s+)?v?\d/i.test(rest)) return true;
+  }
+  return false;
+}
+
+const OPERATOR = String.raw`(?:===|==|!=|~=|<=|>=|<|>|\^|~)`;
+const ENV_MARKER = new RegExp(
+  String.raw`;\s*(?:(?:python_version|python_full_version|sys_platform|platform_\w+|os_name|implementation_\w+|extra)\s*(?:[<>=!~]=?|===|not\s+in|in)\s*(["'])[^"']*\1\s*(?:and|or)?\s*)+`,
+  "gi"
+);
+const PIPFILE_LOCK = /"([A-Za-z0-9][A-Za-z0-9._-]*)"\s*:\s*\{\s*"version"\s*:\s*"([^"]+)"[^}]*\}/g;
+const LOCK_ENTRY = /\bname\s*=\s*"([^"]+)"[\s,]*version\s*=\s*"([^"]+)"/g;
+const NAME_AT = new RegExp(String.raw`(?<![\w-])([A-Za-z0-9][A-Za-z0-9._-]*)@(${OPERATOR}?\s*v?\d[^\s"',;]*)`, "g");
+const TOML_LINE = /(?<![\w.-])([A-Za-z0-9][A-Za-z0-9._-]*)\s*=\s*(?:"([^"]*)"|\{[^}]*?\bversion\s*=\s*"([^"]*)"[^}]*\})/g;
+const REQUIREMENT = new RegExp(
+  String.raw`(?<![\w.@/-])([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)(?:\[[^\]]*\])?\s*((?:${OPERATOR}\s*v?\d[0-9A-Za-z.*!+_-]*\s*,?\s*)+)`,
+  "g"
+);
+const BARE_VERSION = /(?<![\w.=<>~^!@-])v?\d+(?:\.\d+)+(?:[-_.]?(?:alpha|a|beta|b|preview|pre|rc|c|post|dev)\d*)*(?![\w.])/gi;
+const CONSTRAINT_LIKE = new RegExp(String.raw`^\s*(?:\*|${OPERATOR}?\s*v?\d)`);
+const INSTALL_BEFORE = /(?:uv\s+add|uv\s+pip\s+install|pip3?\s+install|python3?\s+-m\s+pip\s+install|poetry\s+add|pipenv\s+install|pdm\s+add)\s*["']?\s*$/i;
+const TO_BEFORE = /(?:^|\s)(?:to|target|into|in)\s*["']?\s*$/i;
+const FROM_BEFORE = /(?:^|\s)from\s*["']?\s*$/i;
+// Words right before a bare version that name no package: "we are on 2.3.8", "target 3.0.6".
+const NOT_A_NAME = new Set([...FILLER, "on", "have", "has", "had", "with", "target", "installed", "pinned", "currently", "now", "we", "i", "at", "using", "locked"]);
+
+interface Mention {
+  index: number;
+  name: string | null;
+  spec: string;
+  role: "from" | "to" | null;
+}
+
+function roleBefore(text: string, index: number, lock: boolean): Mention["role"] {
+  const before = text.slice(Math.max(0, index - 60), index);
+  if (INSTALL_BEFORE.test(before) || TO_BEFORE.test(before)) return "to";
+  if (lock || FROM_BEFORE.test(before)) return "from";
+  return null;
+}
+
+/** Reads the contract's Python tool forms; null when the question has none, so the word-based parser runs. */
+function parsePythonForms(question: string): ParseResult | null {
+  let text = question.replace(ENV_MARKER, (m) => " ".repeat(m.length));
+  const mentions: Mention[] = [];
+  const take = (pattern: RegExp, read: (m: RegExpExecArray) => { name: string; spec: string; lock: boolean } | null) => {
+    for (const match of text.matchAll(pattern)) {
+      const found = read(match as RegExpExecArray);
+      if (found === null) continue;
+      mentions.push({ index: match.index!, name: found.name, spec: found.spec.replace(/\s+/g, "").replace(/,$/, ""), role: roleBefore(text, match.index!, found.lock) });
+      text = text.slice(0, match.index!) + " ".repeat(match[0].length) + text.slice(match.index! + match[0].length);
+    }
+  };
+  take(PIPFILE_LOCK, (m) => ({ name: m[1], spec: m[2], lock: true }));
+  take(LOCK_ENTRY, (m) => ({ name: m[1], spec: m[2], lock: true }));
+  take(NAME_AT, (m) => ({ name: m[1], spec: m[2], lock: false }));
+  take(TOML_LINE, (m) => {
+    const spec = m[2] ?? m[3];
+    return CONSTRAINT_LIKE.test(spec) ? { name: m[1], spec, lock: false } : null;
+  });
+  take(REQUIREMENT, (m) => ({ name: m[1], spec: m[2], lock: false }));
+  if (mentions.length === 0) return null;
+
+  // Bare versions left in the text; the word right before one names its package when it is a real name.
+  for (const match of text.matchAll(BARE_VERSION)) {
+    const words = text.slice(0, match.index!).trim().split(/\s+/);
+    const previous = cleanToken(words.at(-1) ?? "").toLowerCase();
+    const name = previous !== "" && isPypiName(previous) && !NOT_A_NAME.has(previous) && !/^\d/.test(previous) ? previous : null;
+    mentions.push({ index: match.index!, name, spec: match[0].replace(/^v/i, ""), role: roleBefore(text, match.index!, false) });
+  }
+  mentions.sort((a, b) => a.index - b.index);
+
+  const names = new Set(mentions.flatMap((m) => (m.name === null ? [] : [canonicalName(m.name)])));
+  if (names.size !== 1) {
+    return { kind: "needs_clarification", reason: names.size === 0 ? "name the PyPI package and the target version" : "the question names more than one package" };
+  }
+  const packageName = mentions.find((m) => m.name !== null)!.name!.toLowerCase();
+  if (mentions.length > 2) return { kind: "needs_clarification", reason: "the question names more than two versions" };
+  if (mentions.length === 1) {
+    if (mentions[0].role === "from") return { kind: "needs_clarification", reason: `name the target version of ${packageName}` };
+    return { kind: "ok", ecosystem: "PyPI", package: packageName, fromRequested: null, toRequested: mentions[0].spec };
+  }
+  let [from, to] = mentions;
+  if ((from.role === "to" && to.role !== "to") || (to.role === "from" && from.role !== "from")) [from, to] = [to, from];
+  return { kind: "ok", ecosystem: "PyPI", package: packageName, fromRequested: from.spec, toRequested: to.spec };
 }

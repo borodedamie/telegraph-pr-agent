@@ -124,7 +124,16 @@ The code defaults; each can be set by an env var (`ORIGIN_RATE_PER_MIN`, `MAX_CO
 
 Status on 1 Dec 2026: implemented on branch `002-pypi-release-answers` ([spec](specs/002-pypi-release-answers/spec.md)) and tested only against recorded fixtures (werkzeug 2.3.8 → 3.0.6, urllib3 1.26.20 → 2.5.0 and a synthetic project). Not deployed, not benchmarked live, and not yet bought through Telegraph. Production answers npm only.
 
-- **Ask** with a marker: `What changed in the PyPI package werkzeug from 2.3.8 to 3.0.6?` ("PyPI", "pypi.org" or "Python package"). Without a marker the question is npm, as before; "pip" is not a marker, it is a package. Naming both npm and PyPI gets `needs_clarification`.
+- **Ask** with a marker: `What changed in the PyPI package werkzeug from 2.3.8 to 3.0.6?` ("PyPI", "pypi.org" or "Python package"). Without a marker the question is npm, as before. Naming both npm and PyPI (or `package.json` and `pyproject.toml`) gets `needs_clarification`.
+- **Or ask the way your tool writes it**: uv, Poetry, pip, Pipenv, PDM and Hatch commands and files are markers too, and their lines are read:
+  - `I have werkzeug 2.3.8; what breaks with uv add "werkzeug>=3.0,<3.1"?`
+  - `poetry add werkzeug@~3.0.6 — we are on 2.3.8, what changes?`
+  - `pyproject.toml: werkzeug = "~2.3" → upgrading to 3.0.6`
+  - `uv.lock: name = "werkzeug" version = "2.3.8". What changes in 3.0.6?` (also `poetry.lock`, `pdm.lock`, `pylock.toml`, `Pipfile.lock` entries)
+  - `requirements.txt: werkzeug[watchdog]==2.3.8; python_version >= "3.8" → 3.0.6` (extras and markers are ignored)
+
+  A range (`>=3.0,<3.1`, `~=3.0.0`, `^3.0`, `~2.3`, `==3.0.*`) resolves to the **highest PyPI candidate satisfying it**: non-yanked, with files, pre-releases only when named or when nothing else fits. That is not what a package manager would install, which also depends on your Python version, platform and other dependencies. The bare word "pip" is not a marker (it is a package); `pip install` is. A package named like a tool (`uv`, `poetry`) is read as the package when a version follows it.
+- **Not answered**: conda packages (`conda install`, `environment.yml`, conda-forge) and dependencies from git, a URL, a local path or a private index get `out_of_scope` with the reason.
 - **Versions** the miner orders: one to three release parts (`3`, `3.1`, `3.1.2`), optionally with a pre-release (`rc1`, `b2`, `a`, `c`, `pre`, `preview`). Not supported: epochs (`1!2.0`), post releases (`.post1`, `-1`, `r1`), dev releases, local versions (`+x`) and four or more parts. Asking about one gives `out_of_scope` naming the rule, which is billed. A published release in that format is never guessed: it is listed in `coverage.unordered` as inside the range or "may be in range", and coverage becomes partial.
 - **Sources**: PyPI's project JSON, the GitHub repository named in the project links (source, repository or code first), its releases, the first changelog found of `CHANGES.rst`, `CHANGELOG.rst`, `HISTORY.rst`, `NEWS.rst`, `CHANGES.md`, `CHANGELOG.md`, `HISTORY.md`, `CHANGES.txt`, `docs/changes.rst`, `docs/changelog.rst`, `docs/history.rst`, and OSV's PyPI records. A project with no GitHub link gets `not_found`.
 - **Not read: changelogs that live only on a documentation site.** Django (docs.djangoproject.com), SQLAlchemy (docs.sqlalchemy.org), pydantic (pydantic.dev) and pytest (docs.pytest.org) publish their release notes there, so answers for them can be incomplete or `not_found`. That means the miner did not read those notes, not that none exist.

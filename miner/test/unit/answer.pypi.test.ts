@@ -197,3 +197,44 @@ describe("US3: security advisories for PyPI upgrades (002 T027–T029)", () => {
     expect(answer.security.advisories.find((a) => a.id === "GHSA-29vq-49wr-vm6x")).toMatchObject({ fromAffected: "yes", targetAffected: "yes" });
   });
 });
+
+describe("US5: every Python tool form gives the same answer (002 T042, SC-006)", () => {
+  const FORMS = [
+    "What changed in the PyPI package werkzeug from 2.3.8 to 3.0.6?",
+    'I have werkzeug 2.3.8; what breaks with uv add "werkzeug>=3.0,<3.1"?',
+    "poetry add werkzeug@~3.0.6 — we are on 2.3.8, what changes?",
+    'pyproject.toml has "werkzeug>=2.3,<2.4"; what changes moving to werkzeug==3.0.6?',
+    'pyproject.toml: werkzeug = "~2.3" → upgrading to 3.0.6, what breaks?',
+    'uv.lock: name = "werkzeug" version = "2.3.8". What changes in 3.0.6?',
+    "poetry.lock has werkzeug 2.3.8, target 3.0.6",
+    'requirements.txt: werkzeug[watchdog]==2.3.8; python_version >= "3.8" → 3.0.6',
+    'pip install "werkzeug~=3.0.0" from werkzeug==2.3.8',
+    'Pipfile has werkzeug = "==2.3.8"; pipenv install werkzeug==3.0.6 — what breaks?',
+    'Pipfile.lock: "werkzeug": {"version": "==2.3.8"} → 3.0.6',
+    'pdm add "werkzeug>=3.0.6,<3.1" — pdm.lock has werkzeug 2.3.8',
+    '[tool.hatch.envs.default] dependencies = ["werkzeug==2.3.8"]; moving to 3.0.6',
+    'pylock.toml: name = "werkzeug" version = "2.3.8" → werkzeug==3.0.6',
+  ];
+
+  it("resolves all 14 forms to Werkzeug 2.3.8 → 3.0.6 with the same change list", async () => {
+    const plain = (await ask(FORMS[0], WERKZEUG)).answer;
+    const items = (a: typeof plain) => a.changes.map((c) => `${c.kind}@${c.version}:${c.excerpt}`);
+    for (const question of FORMS) {
+      const { answer } = await ask(question, WERKZEUG);
+      expect(answer.outcome, question).toBe("found");
+      expect(answer.request, question).toMatchObject({ ecosystem: "PyPI", package: "Werkzeug", fromResolved: "2.3.8", toResolved: "3.0.6" });
+      expect(items(answer), question).toEqual(items(plain));
+    }
+  }, 30_000);
+
+  it("names a range's result as a PyPI candidate, not as what a tool installs", async () => {
+    const { answer } = await ask('I have werkzeug 2.3.8; what breaks with uv add "werkzeug>=3.0,<3.1"?', WERKZEUG);
+    expect(answer.answer).toContain("Requested 2.3.8 → >=3.0,<3.1; resolved 2.3.8 → 3.0.6 (a range resolves to the highest PyPI candidate satisfying it");
+  });
+
+  it("answers not_found when no release satisfies the range", async () => {
+    const { answer } = await ask('uv add "werkzeug>=9" — we have werkzeug 2.3.8', WERKZEUG);
+    expect(answer.outcome).toBe("not_found");
+    expect(answer.summary).toContain("no PyPI release satisfying >=9");
+  });
+});

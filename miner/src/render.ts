@@ -178,12 +178,17 @@ export function render(
   const lines = [header];
   const keyChanges = keyChangesLine(answer.changes);
   if (keyChanges) lines.push(keyChanges);
-  if (request.fromAssumed) {
+  // A from-version taken from a PyPI range is not the "latest stable before the line" default (002 US5).
+  if (request.fromAssumed && request.fromRequested === null) {
     lines.push(`(from version assumed: ${request.fromResolved}, the latest stable release before the ${request.toResolved} line)`);
   }
   const requestedFrom = request.fromRequested ?? "(not given)";
   if (request.fromRequested !== request.fromResolved || request.toRequested !== request.toResolved) {
-    lines.push(`Requested ${requestedFrom} → ${request.toRequested}; resolved ${request.fromResolved} → ${request.toResolved}.`);
+    lines.push(
+      request.ecosystem === "PyPI"
+        ? `Requested ${requestedFrom} → ${request.toRequested}; resolved ${request.fromResolved} → ${request.toResolved} (a range resolves to the highest PyPI candidate satisfying it, not to what a package manager would install).`
+        : `Requested ${requestedFrom} → ${request.toRequested}; resolved ${request.fromResolved} → ${request.toResolved}.`
+    );
   }
   lines.push(coverageLine(answer.coverage!));
   lines.push(securityLine(answer.security));

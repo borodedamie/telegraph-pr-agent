@@ -107,3 +107,48 @@ describe("parse: ecosystem from the question (002 US2, contracts/question-and-an
     expect(parse("What changed in the PyPI package flask- from 2.0 to 3.0?")).toMatchObject({ kind: "needs_clarification" });
   });
 });
+
+describe("parse: Python tool forms (002 US5, contract tool-form table)", () => {
+  // Every row means werkzeug 2.3.8 → 3.0.6; ranges are kept as written for the resolver.
+  it.each([
+    ["What changed in the PyPI package werkzeug from 2.3.8 to 3.0.6?", "2.3.8", "3.0.6"],
+    ['I have werkzeug 2.3.8; what breaks with uv add "werkzeug>=3.0,<3.1"?', "2.3.8", ">=3.0,<3.1"],
+    ["poetry add werkzeug@~3.0.6 — we are on 2.3.8, what changes?", "2.3.8", "~3.0.6"],
+    ['pyproject.toml has "werkzeug>=2.3,<2.4"; what changes moving to werkzeug==3.0.6?', ">=2.3,<2.4", "==3.0.6"],
+    ['pyproject.toml: werkzeug = "~2.3" → upgrading to 3.0.6, what breaks?', "~2.3", "3.0.6"],
+    ['uv.lock: name = "werkzeug" version = "2.3.8". What changes in 3.0.6?', "2.3.8", "3.0.6"],
+    ["poetry.lock has werkzeug 2.3.8, target 3.0.6", "2.3.8", "3.0.6"],
+    ['requirements.txt: werkzeug[watchdog]==2.3.8; python_version >= "3.8" → 3.0.6', "==2.3.8", "3.0.6"],
+    ['pip install "werkzeug~=3.0.0" from werkzeug==2.3.8', "==2.3.8", "~=3.0.0"],
+    ['Pipfile has werkzeug = "==2.3.8"; pipenv install werkzeug==3.0.6 — what breaks?', "==2.3.8", "==3.0.6"],
+    ['Pipfile.lock: "werkzeug": {"version": "==2.3.8"} → 3.0.6', "==2.3.8", "3.0.6"],
+    ['pdm add "werkzeug>=3.0.6,<3.1" — pdm.lock has werkzeug 2.3.8', "2.3.8", ">=3.0.6,<3.1"],
+    ['[tool.hatch.envs.default] dependencies = ["werkzeug==2.3.8"]; moving to 3.0.6', "==2.3.8", "3.0.6"],
+    ['pylock.toml: name = "werkzeug" version = "2.3.8" → werkzeug==3.0.6', "2.3.8", "==3.0.6"],
+  ])("%s", (question, from, to) => {
+    expect(parse(question)).toEqual({ kind: "ok", ecosystem: "PyPI", package: "werkzeug", fromRequested: from, toRequested: to });
+  });
+
+  it.each(["uv", "pip", "poetry", "hatch", "pdm"])("reads the tool name %s as the package when it is the one asked about", (tool) => {
+    expect(parse(`What changed in the PyPI package ${tool} from 0.4.0 to 0.5.0?`)).toMatchObject({ ecosystem: "PyPI", package: tool });
+  });
+
+  it("keeps npm questions about packages named like Python tools on npm", () => {
+    expect(parse("What changed in poetry from 1.0.0 to 2.0.0?")).toMatchObject({ ecosystem: "npm", package: "poetry" });
+    expect(parse("What changed in uv from 1.0.0 to 2.0.0?")).toMatchObject({ ecosystem: "npm", package: "uv" });
+  });
+
+  it("answers out_of_scope for conda and for sources that are not PyPI", () => {
+    expect(parse("conda install werkzeug=3.0.6, we have 2.3.8")).toMatchObject({ kind: "out_of_scope", reason: expect.stringContaining("conda") });
+    expect(parse('pip install "werkzeug @ git+https://github.com/pallets/werkzeug" from 2.3.8')).toMatchObject({ kind: "out_of_scope" });
+    expect(parse("pip install --index-url https://pypi.example.com/simple werkzeug==3.0.6")).toMatchObject({ kind: "out_of_scope" });
+  });
+
+  it("asks which ecosystem when a Python file and an npm one are both named", () => {
+    expect(parse("package.json and pyproject.toml both pin werkzeug 2.3.8; what changes in 3.0.6?")).toMatchObject({ kind: "needs_clarification" });
+  });
+
+  it("asks for clarification when two different packages are named", () => {
+    expect(parse('uv add "flask>=3" — we have werkzeug 2.3.8')).toMatchObject({ kind: "needs_clarification" });
+  });
+});
