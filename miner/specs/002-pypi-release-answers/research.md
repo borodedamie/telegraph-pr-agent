@@ -79,3 +79,56 @@ Date: 2026-12-01. Values below come from the miner code on `upstream/main` (c111
 - **Before deploy (T032)**: re-check that the registration on the node still matches this file; the YAML in the repo is what was registered, but the node is authoritative.
 - **Decision**: add a fixture test that the PyPI outage path returns `temporarily_unavailable` with status 200.
 - **Note**: the "model unavailable" replies from 7310082 were billed because that miner's own registration evidently does not declare a failure status; it is not evidence about 7314. A live check needs a real outage and is not planned.
+
+## R11. Version constraints from Python tools (US5, FR-014)
+
+- **Decision**: a constraint becomes a set of intervals over the mapped versions (R1); the answer resolves to the highest published release in it that has files and is not yanked, with pre-releases only when the constraint names one.
+
+  | Form | Tool | Meaning |
+  | --- | --- | --- |
+  | `==2.3.8` | PEP 440 | exactly 2.3.8 (`2.3` equals `2.3.0`) |
+  | `==2.3.*` | PEP 440 | `>=2.3.0, <2.4.0` |
+  | `!=2.3.1` | PEP 440 | excludes 2.3.1 |
+  | `>=`, `>`, `<=`, `<` | PEP 440 | as written; `<3` excludes 3.0 pre-releases unless named |
+  | `~=2.3` | PEP 440 | `>=2.3, ==2.*` → `<3.0` |
+  | `~=2.3.1` | PEP 440 | `>=2.3.1, <2.4.0` |
+  | `===2.3.8` | PEP 440 | exact string match, no normalisation |
+  | `^2.3.1` | Poetry | `>=2.3.1, <3.0.0` |
+  | `^0.2.3` | Poetry | `>=0.2.3, <0.3.0` |
+  | `^0.0.3` | Poetry | `>=0.0.3, <0.0.4` |
+  | `~2.3.1` | Poetry | `>=2.3.1, <2.4.0` |
+  | `~2.3` | Poetry | `>=2.3.0, <2.4.0` |
+  | `~2` | Poetry | `>=2.0.0, <3.0.0` |
+  | `2.3.*`, `*` | Poetry | wildcard; `*` is any release |
+  | `a, b` | both | intersection |
+
+- **Rationale**: the same upgrade is asked as `poetry add werkzeug@^3.0`, `uv add "werkzeug>=3,<4"` or `pip install "werkzeug~=3.0"`; each must give the release the tool would install.
+- **Alternatives**: answering only exact pins: misses most uv and Poetry questions.
+
+## R12. Reading Python tool forms in a question (US5, FR-013, FR-015)
+
+- **Markers**: commands (`uv add`, `uv pip install`, `pip install`, `pip3 install`, `python -m pip install`, `poetry add`, `pipenv install`, `pdm add`), tool names (`uv`, `Poetry`, `Pipenv`, `PDM`, `Hatch`) except in the package position, and file names (`pyproject.toml`, `uv.lock`, `poetry.lock`, `requirements*.txt`, `Pipfile`, `Pipfile.lock`, `pdm.lock`). npm markers or npm files in the same question → `needs_clarification`.
+- **Lines**: PEP 508 requirement (`name[extras] specifier ; marker`), Poetry `name = "constraint"` or `name = { version = "constraint", ... }`, `poetry add name@constraint`, and lockfile entries (`name = "…"` followed by `version = "…"`).
+- **Conda** (`conda install`, `mamba install`, `environment.yml`, conda-forge) → `out_of_scope`.
+- **Not PyPI sources** (`git+`, `@ https://`, `path =`, `--index-url`, `--extra-index-url`) → `out_of_scope` naming the source.
+
+## R13. Python dependency layouts the bot reads (US6, FR-018 to FR-020)
+
+| Layout | Files | Installed version from | Direct dependencies from |
+| --- | --- | --- | --- |
+| uv | `uv.lock` + `pyproject.toml` | `uv.lock` `[[package]]` | `[project].dependencies`, `optional-dependencies`, `[dependency-groups]`, `[tool.uv].dev-dependencies` |
+| Poetry | `poetry.lock` + `pyproject.toml` | `poetry.lock` `[[package]]` | `[tool.poetry.dependencies]` and `[tool.poetry.group.*.dependencies]`, or `[project]` (Poetry 2) |
+| PDM | `pdm.lock` + `pyproject.toml` | `pdm.lock` `[[package]]` | `[project]`, `[tool.pdm.dev-dependencies]` |
+| Pipenv | `Pipfile.lock` + `Pipfile` | `Pipfile.lock` `default` / `develop` | `Pipfile` `[packages]`, `[dev-packages]` |
+| Hatch / PEP 621, no lock | `pyproject.toml` | pin, else unpinned (assumed: highest satisfying) | `[project]` |
+| pip | `requirements*.txt`, `requirements/*.txt`, `-r` / `-c` includes | `==` pin, else unpinned | every line |
+| setuptools | `setup.cfg` `install_requires`; `setup.py` literal list | pin, else unpinned | the list |
+
+- Parsed with a TOML parser for lockfiles and `pyproject.toml` (a new bot dependency, needs approval) and text rules for the rest. `setup.py` is matched as text for a literal `install_requires=[...]`; anything computed is not checked. Nothing is executed.
+- Monorepos: each directory with its own `pyproject.toml` or requirements file is one project.
+
+## R14. Updating lockfiles in PRs (US6, FR-021)
+
+- **Decision**: for a lockfile project, the PR updates the constraint in `pyproject.toml` (or `Pipfile`) and regenerates the lockfile with the tool's own command in the Action: `uv lock --upgrade-package <name>`, `poetry lock` (Poetry 2: `poetry lock --regenerate` only if needed), `pdm lock --update-reuse`, `pipenv lock`. The tool is installed by the Action from PyPI at a pinned version.
+- **Risk**: resolving can build source distributions of dependencies, which runs their build code (not the repository's). Mitigation to decide before implementation: run the lock step with no secrets in the environment, network limited to PyPI, and binary-only resolution where the tool supports it (`uv lock` with `--no-build`); if that fails, the PR is not opened and the report says the lockfile must be regenerated by hand.
+- **Alternative**: open PRs only for `requirements.txt` pins and report lockfile projects without a PR. Simpler and safe, but leaves uv and Poetry users with answers and no PR.

@@ -30,7 +30,7 @@ The question names the ecosystem ("PyPI package werkzeug"); no marker keeps toda
 
 **Constraints**: npm code path untouched (FR-010); no new dependency without approval; no paid call in tests; no processing version bump.
 
-**Scale/Scope**: about 12 source files in `miner/src`, 2 in `bot/src` (User Story 4).
+**Scale/Scope**: about 12 source files in `miner/src` (US1–US3, US5); in `bot/src` the PyPI question (US4) and new Python lockfile and declaration readers (US6).
 
 ## Constitution Check
 
@@ -52,7 +52,7 @@ The question names the ecosystem ("PyPI package werkzeug"); no marker keeps toda
 miner/specs/002-pypi-release-answers/
 ├── spec.md
 ├── plan.md            # this file
-├── research.md        # R1–R10
+├── research.md        # R1–R14
 ├── data-model.md
 ├── quickstart.md
 ├── contracts/
@@ -98,9 +98,11 @@ bot/src/                # User Story 4, separate PR
 5. **Sources** (`github.ts`, `match.ts`): repository from project links, PyPI-only changelog discovery and headings, PEP 440 tags (`v2.0.0`, `2.0.0`, `werkzeug-3.0.0`), GitHub failure kept apart from missing sources (R9).
 6. **Security** (`osv.ts`, `affected.ts`): PyPI ecosystem, explicit version lists and mapped ranges, `unknown` when a range is unmappable (R8).
 7. **Wiring and output** (`answer.ts`, `render.ts`): end-to-end fixture tests; npm fixtures byte-identical.
-8. **Benchmark**: 10 PyPI upgrades with per-case times, plus the npm set unchanged (SC-001 to SC-004).
-9. **Deploy** ⚠: Vercel deploy; no environment change. One live unpaid request through the miner's own endpoint.
-10. **Bot** (User Story 4, separate PR) ⚠: PyPI question to 7314, routing and name-matching tests; then two paid purchases (urllib3, werkzeug) with approval.
+8. **Python tool forms in the miner** (US5, added 1 Dec 2026; `pep440.ts`, `parse.ts`, `resolve.ts`): uv, Poetry, pip, Pipenv, PDM and Hatch markers; PEP 440 specifier sets and Poetry constraints resolved to the highest satisfying release (R11); requirement lines, `pyproject.toml` lines and lockfile entries read from the question (R12); conda and non-PyPI sources out of scope. Done before the deploy, so the first deployed version already understands these forms.
+9. **Benchmark**: 10 PyPI upgrades with per-case times, plus the npm set unchanged (SC-001 to SC-004), plus the same upgrade in every tool form (SC-006).
+10. **Deploy** ⚠: Vercel deploy; no environment change. One live unpaid request through the miner's own endpoint.
+11. **Bot: every Python layout** (US6, separate bot PR): read uv, Poetry, PDM and Pipenv lockfiles, `pyproject.toml`, requirements with ranges and includes, `Pipfile`, `setup.cfg` and literal `setup.py` (R13), without running repository code; PRs update the declaration and the lockfile together (R14). Needs approval: a TOML parser dependency, and the lock-step sandboxing decision in R14.
+12. **Bot: ask 7314** (US4, same bot PR) ⚠: PyPI question to 7314, routing and name-matching tests; then two paid purchases (urllib3, werkzeug) with approval.
 
 ## Complexity Tracking
 

@@ -118,6 +118,22 @@ Paths are relative to `miner/` unless they start with `bot/`.
 
 ---
 
+## Phase 5b: User Story 5 - Questions from every Python install method (Priority: P1, miner, before the deploy)
+
+**Goal**: uv, Poetry, pip, Pipenv, PDM and Hatch questions, with their ranges, lines and lockfile entries, are understood as PyPI questions.
+
+**Independent Test**: the contract's tool-form table (Werkzeug 2.3.8 → 3.0.6 in nine forms) gives the same request and change list for every row (SC-006); the R11 resolution table passes (SC-007).
+
+- [ ] T037 [P] [US5] Constraint tests in test/unit/pep440.test.ts: every row of research R11 over a recorded release list (`test/fixtures/pypi/werkzeug.json`), including `^0.2.3`, `^0.0.3`, `~2`, `==2.3.*`, `!=`, `===`, comma-joined sets, pre-releases excluded unless named, yanked and no-file releases skipped, no satisfying release → none
+- [ ] T038 [US5] Implement `parseConstraint(text, dialect)` and `highestSatisfying(constraint, packument)` in src/pep440.ts (R11): PEP 440 specifier sets and Poetry constraints as intervals over the mapped versions
+- [ ] T039 [P] [US5] Parse tests in test/unit/parse.test.ts for every row of the contract's tool-form table, plus: tool name as the package (`What changed in the PyPI package uv from 0.4 to 0.5?` asks about uv), npm and a Python file in one question → `needs_clarification`, conda → `out_of_scope`, `git+https://…` and `--index-url` → `out_of_scope`; all existing npm parse tests unchanged
+- [ ] T040 [US5] Extend src/parse.ts (R12): the command, tool-name and file markers; PEP 508 requirement lines (extras and markers stripped), Poetry `name = "…"` and inline tables, `poetry add name@…`, lockfile `name = … / version = …` entries; specifiers kept as `fromRequested` / `toRequested`; conda and non-PyPI sources answered `out_of_scope` with the reason
+- [ ] T041 [US5] Resolve specifiers in src/resolve.ts `resolvePypi`: an exact version as today, otherwise `highestSatisfying`; none → `not_found` naming the closest releases; the answer's "Requested … ; resolved …" line shows the specifier and the release it resolved to
+- [ ] T042 [US5] End-to-end in test/unit/answer.pypi.test.ts: the nine tool forms of the contract give the same `request.fromResolved` / `toResolved` and the same change list as the plain question (SC-006); T005 npm baseline unchanged
+- [ ] T043 [P] [US5] Add the tool forms to miner/README.md "PyPI questions" and to quickstart smoke checks; state that conda and private indexes are out of scope
+
+---
+
 ## Phase 6: Docs, benchmark and deploy (miner PR)
 
 - [x] T030 [P] Document PyPI questions in USAGE.md and README.md: the marker, the supported version subset, what is not covered (non-GitHub projects, epochs, post and dev releases, four-part versions)
@@ -131,6 +147,24 @@ Paths are relative to `miner/` unless they start with `bot/`.
     - [ ] T031d Report TP, FP, FN, recall, precision and quote failures in bench/report.md against 80% / 90% / 0.
     - [ ] T031e Run the six source-coverage probes; record per case whether the release material was found and read, and name docs-only changelogs as unsupported sources.
 - [ ] T032 ⚠ Re-check on the node that 7314's registration still lists `success_values: [found, not_found, needs_clarification, out_of_scope]` (research R10); deploy to Vercel (no environment change); run the quickstart smoke checks against production with the miner key (unpaid, direct to the miner, not through Telegraph)
+
+---
+
+## Phase 7a: User Story 6 - Every Python repository's packages are checked (Priority: P1, bot PR)
+
+**Goal**: whatever layout a repository uses, the bot finds its Python packages and installed versions (R13), never running repository code.
+
+**Independent Test**: one fixture repository per layout gives the expected direct dependencies and installed versions; not-checked sources are listed with reasons (SC-008).
+
+- [ ] T044 [P] [US6] Fixture repositories in bot/test/fixtures/python/: uv (`uv.lock` + `pyproject.toml` with `[dependency-groups]`), Poetry 1 (`[tool.poetry.dependencies]` + groups + `poetry.lock`), Poetry 2 (`[project]` + `poetry.lock`), PDM, Pipenv (`Pipfile` + `Pipfile.lock`), PEP 621 without a lock, requirements with ranges, extras, markers, `-r` / `-c` includes and a `--hash` pin, `setup.cfg`, literal `setup.py`, computed `setup.py`, a monorepo with two projects, and git / URL / path / private-index dependencies
+- [ ] T045 ⚠ [US6] Choose and approve a TOML parser for the bot (new dependency; reason in the PR): needed for `uv.lock`, `poetry.lock`, `pdm.lock` and `pyproject.toml`
+- [ ] T046 [US6] Tests in bot/test/scan-python.test.ts: for each fixture, the direct dependencies, installed versions (lockfile first, else exact pin, else unpinned with assumed version), transitive lockfile entries excluded, not-checked entries with reasons; a test that no repository file is executed (`setup.py` read as text)
+- [ ] T047 [US6] Implement lockfile readers (`uv.lock`, `poetry.lock`, `pdm.lock`, `Pipfile.lock`) in bot/src/python-locks.ts
+- [ ] T048 [US6] Implement declaration readers (`pyproject.toml` PEP 621, `[dependency-groups]`, `[tool.poetry]`, `[tool.uv]`, `[tool.pdm]`; `Pipfile`; requirements with ranges and includes; `setup.cfg`; literal `setup.py`) in bot/src/python-declarations.ts
+- [ ] T049 [US6] Wire them into bot/src/scan.ts: one project per directory with its own Python files; direct dependencies only; replace today's "Python manifest is not resolved here" skips; requirements `==` behaviour unchanged for existing installs
+- [ ] T050 [US6] Decide the lockfile update method (research R14): regenerate with the tool in a locked-down step, or report without a PR. **Needs a decision before T051.**
+- [ ] T051 [US6] PR updates for lockfile projects per T050 in bot/src/updates.ts and bot/src/pull-request.ts: change the declaration and the lockfile together, or open no PR and say why; never a lockfile that disagrees with `pyproject.toml`
+- [ ] T052 [P] [US6] Root README "Works with" lists every supported Python layout and what is not checked
 
 ---
 
@@ -151,8 +185,9 @@ Paths are relative to `miner/` unless they start with `bot/`.
 
 - Phase 1 → Phase 2 → Phases 3 and 4. US2 (Phase 3) comes before US1 (Phase 4) because the request type and the parsed ecosystem are needed to reach the PyPI resolver.
 - US3 (Phase 5) needs Phase 4's resolver. T027 and T029 can run in parallel with T022–T026; T028 waits for T025 (both edit `answer.ts`).
-- Phase 6 needs Phases 3–5. T032 needs approval.
-- US4 (Phase 7) needs T032 (the deployed miner) and ships as its own bot PR. T036 needs approval.
+- US5 (Phase 5b) needs Phases 2–4 and comes before the deploy (T032), so the first deployed miner understands every Python tool's form.
+- Phase 6 needs Phases 3–5b. T032 needs approval.
+- US6 (Phase 7a) and US4 (Phase 7) are one bot PR, after T032. US6 can start any time (it does not need the miner); T045 and T050 need decisions; T036 needs the whole bot PR.
 
 ## Parallel Opportunities
 
@@ -174,10 +209,13 @@ Paths are relative to `miner/` unless they start with `bot/`.
 | --- | --- |
 | Whole miner PR | touches about 12 files (AGENTS.md: ask before more than 3 files) |
 | T032 | production deploy |
-| T036 | two paid Telegraph requests, about 0.04 test USDC |
+| T036 | two paid Telegraph requests, about 0.04 test USDC (approved 1 Dec 2026, when ready) |
+| T045 | new bot dependency: a TOML parser |
+| T050 | lockfile regeneration in the Action, or no PR for lockfile projects |
 | Fallback: `@renovatebot/pep440` in the miner | new dependency, only if the R1 subset proves too narrow |
 
 ## Out of scope
 
-- Bot scanning of `uv.lock`, `poetry.lock` and `pyproject.toml` (the bot reads only `requirements*.txt` exact pins today; `bot/src/scan.ts`).
+- Conda packages (`environment.yml`, conda-forge): a different package source, not PyPI.
+- Private indexes and git, URL or path dependencies: listed as not checked.
 - The bot guard against bad fallback miners (separate change, discussed on PR #86).

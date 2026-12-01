@@ -85,6 +85,42 @@ The bot sends Python questions to 7314 with the PyPI marker and accepts a PyPI a
 
 ---
 
+### User Story 5 - Questions from every Python install method (Priority: P1)
+
+Python projects are managed with uv, Poetry, pip, Pipenv, PDM or Hatch. Their users, and the coding assistants working for them, ask in that tool's words and paste that tool's lines: `uv add "werkzeug>=3"`, `poetry add werkzeug@^3.0`, `werkzeug = "^2.3"` from `pyproject.toml`, the `werkzeug` entry of `uv.lock` or `poetry.lock`, `werkzeug[watchdog]==2.3.8; python_version >= "3.8"` from `requirements.txt`. The miner understands all of these as PyPI questions and resolves the versions they name.
+
+**Why this priority**: This is why the feature exists. Today most Python projects use uv or Poetry; a miner that only understands "the PyPI package X from A to B" misses how people actually ask.
+
+**Independent Test**: The same upgrade (Werkzeug 2.3.8 → 3.0.6) asked in each tool's form, from the contract's question table, resolves to the same request and the same answer.
+
+**Acceptance Scenarios**:
+
+1. **Given** a question naming uv, Poetry, pip, Pipenv, PDM or Hatch by a command (`uv add`, `uv pip install`, `poetry add`, `pip install`, `pipenv install`, `pdm add`) or by a Python dependency file (`pyproject.toml`, `uv.lock`, `poetry.lock`, `requirements.txt`, `Pipfile`, `Pipfile.lock`, `pdm.lock`), **When** parsed, **Then** the ecosystem is PyPI, with no "PyPI" marker needed.
+2. **Given** a version written as a PEP 440 specifier (`>=2.3,<3`, `~=2.3`, `==2.*`, `!=2.3.1`, `===2.3.8`) or a Poetry constraint (`^2.3`, `~2.3`, `2.3.*`, `*`), **When** resolved, **Then** it means the highest published, non-yanked release that satisfies it (pre-releases only when the specifier names one), and the answer states how it was resolved.
+3. **Given** a requirement line with extras or an environment marker (`werkzeug[watchdog]==2.3.8; python_version >= "3.8"`), **When** parsed, **Then** extras and the marker are ignored and the package and version are read.
+4. **Given** a pasted lockfile entry (`name = "werkzeug"` and `version = "2.3.8"` from `uv.lock` or `poetry.lock`) or a `pyproject.toml` dependency line (PEP 621 `"werkzeug>=2.3,<3"`, Poetry `werkzeug = "^2.3"`), **When** asked what changes in a target version, **Then** the package and installed version are read from it.
+5. **Given** a question about a conda package (`conda install`, `environment.yml`, conda-forge), **When** parsed, **Then** the answer is `out_of_scope`: conda packages are not PyPI releases.
+
+---
+
+### User Story 6 - Every Python repository's packages are checked (Priority: P1)
+
+Whatever way a repository declares its Python packages, the PR Agent finds them, finds their installed versions and newer releases, and asks 7314 about each upgrade. Today it reads only exact `==` pins in `requirements*.txt` and skips everything else, so uv and Poetry projects, the most common modern layouts, get nothing.
+
+**Why this priority**: Answers no one asks for are worthless. Without this, PyPI support in the miner never reaches a uv or Poetry project.
+
+**Independent Test**: For one fixture repository per layout (research R13), the scan lists the same packages with the same installed versions as the tool itself would install, and the run asks 7314 about each outdated one.
+
+**Acceptance Scenarios**:
+
+1. **Given** a repository with `uv.lock`, `poetry.lock`, `pdm.lock` or `Pipfile.lock`, **When** scanned, **Then** each direct dependency's installed version is read from the lockfile, and direct dependencies are told apart from transitive ones using `pyproject.toml` or `Pipfile`.
+2. **Given** a repository with only declarations (`pyproject.toml` PEP 621 or Poetry sections, `requirements*.txt` with ranges, `-r` includes and extras, `Pipfile`, `setup.cfg`, `setup.py` with a literal `install_requires`), **When** scanned, **Then** each dependency is listed with its constraint; an exact pin is its installed version, and a range is reported as unpinned with the release a fresh install would get, marked as assumed.
+3. **Given** a monorepo with several Python projects, **When** scanned, **Then** each project's files are read on their own.
+4. **Given** a dependency from git, a URL, a local path or a private index, or a `setup.py` whose requirements are computed, **When** scanned, **Then** it is listed as not checked, with the reason, and nothing is bought for it.
+5. **Given** an outdated dependency in a lockfile-managed project, **When** the PR is opened, **Then** the PR updates the declaration and the lockfile together (research R14), or, if the lockfile cannot be regenerated safely, the PR is not opened and the report says why.
+
+---
+
 ### Edge Cases
 
 - Name spelling: `Flask-SQLAlchemy`, `flask_sqlalchemy` and `flask.sqlalchemy` are the same PyPI project. Lookup, cache keys and matching use the PEP 503 normalised name (`flask-sqlalchemy`); the answer names the project as PyPI spells it (`Flask-SQLAlchemy`).
@@ -116,6 +152,16 @@ The bot sends Python questions to 7314 with the PyPI marker and accepts a PyPI a
 - **FR-009**: The answer MUST name the ecosystem in its request, and the cache keys of PyPI answers MUST include the ecosystem.
 - **FR-010**: npm questions MUST take exactly today's code path: PyPI-only changes (changelog list, heading forms, version mapping) are not applied to npm, npm cache keys stay as they are, and the processing version is not bumped. The existing npm fixture answers MUST be byte-identical; the live npm benchmark MUST give the same outcome and item count per case in a before-and-after run on the same day. **One intended exception (decided 1 Dec 2026):** the out-of-scope sentence "This miner answers questions about npm package upgrades only." becomes "This miner answers package upgrade questions for npm and PyPI.", because the old one is false once PyPI is answered. Out-of-scope answers are never cached, so no stored answer keeps the old text.
 - **FR-011**: A PyPI outage, or a GitHub failure that leaves nothing readable, MUST produce `temporarily_unavailable`, which Telegraph does not charge (001 research R11: `status_path: outcome` with it outside `success_values`).
+- **FR-013**: The miner MUST treat as PyPI markers the install commands `uv add`, `uv pip install`, `pip install`, `pip3 install`, `python -m pip install`, `poetry add`, `pipenv install`, `pdm add`, the tool names uv, Poetry, Pipenv, PDM and Hatch when they are not the package being asked about, and the files `pyproject.toml`, `uv.lock`, `poetry.lock`, `requirements*.txt`, `Pipfile`, `Pipfile.lock` and `pdm.lock` (US5). A question that also names npm (or `package.json` and the npm lockfiles) needs clarification.
+- **FR-014**: The miner MUST resolve PEP 440 specifier sets (`==`, `!=`, `<`, `<=`, `>`, `>=`, `~=`, `===`, `.*` wildcards, comma-joined) and Poetry constraints (`^`, `~`, `*`, `x.y.*`, comma-joined) to the highest published, non-yanked release with files that satisfies them, excluding pre-releases unless the specifier names one. Constraint semantics follow research R11. A specifier no release satisfies is `not_found`, naming the closest releases; the answer states the requested specifier and the release it resolved to.
+- **FR-015**: The miner MUST read package and version from a pasted requirement line (with extras and environment markers ignored), a `pyproject.toml` dependency (PEP 621 string, Poetry table entry or inline table with `version`), and a `uv.lock` / `poetry.lock` package entry (`name` and `version`).
+- **FR-016**: A question about conda (`conda install`, `environment.yml`, conda-forge, mamba) MUST be `out_of_scope` with the reason that conda packages are not PyPI releases. A dependency from git, a URL, a local path or a private index named in the question MUST be `out_of_scope` with that reason.
+- **FR-017**: npm questions MUST still parse exactly as before (FR-010): no new marker is read inside an npm question unless the question also names a PyPI marker, in which case it needs clarification.
+- **FR-018**: The bot MUST find Python dependencies in every layout of research R13: `uv.lock`, `poetry.lock`, `pdm.lock`, `Pipfile.lock` (installed versions); `pyproject.toml` (`[project].dependencies` and `optional-dependencies`, `[dependency-groups]`, `[tool.poetry.dependencies]` and its groups, `[tool.uv]` dev dependencies, `[tool.pdm]` dev dependencies); `requirements*.txt` and `requirements/*.txt` with ranges, extras, markers and `-r` / `-c` includes; `Pipfile`; `setup.cfg` `install_requires`; and a literal `install_requires` list in `setup.py`, read as text and never executed.
+- **FR-019**: When a lockfile exists, its version is the installed version; when only a declaration exists, an exact pin is the installed version and a range is reported as unpinned, with the highest release that satisfies it marked as assumed.
+- **FR-020**: Only direct dependencies are bought for; transitive entries of a lockfile are not. A dependency from git, a URL, a path or a private index, or a computed `setup.py`, is listed as not checked with the reason.
+- **FR-021**: A PR for a lockfile-managed project MUST change the declaration and the lockfile together (research R14) or not be opened; it MUST NOT leave a lockfile that disagrees with `pyproject.toml`.
+- **FR-022**: The scan never runs repository code: `setup.py` is parsed as text, and no build backend, plugin or script from the repository is executed.
 - **FR-012**: The bot MUST buy Python answers from miner 7314 with the PyPI marker and accept PyPI answers. For PyPI it MUST match the answer to the dependency by PEP 503 name and PEP 440 version equality (`Flask_SQLAlchemy==3.0.0` matches `Flask-SQLAlchemy` 3.0), and filter change versions by PEP 440 order, not semver, with the miner's interval (from exclusive, to inclusive). The bot MUST NOT buy when the pinned or target version is outside the FR-003 subset, because `out_of_scope` is billed (research R10) (User Story 4).
 
 ### Key Entities
@@ -136,12 +182,16 @@ The bot sends Python questions to 7314 with the PyPI marker and accepts a PyPI a
 - **SC-003**: The existing npm fixture answers are byte-identical to before the change, and the live npm benchmark gives the same outcome and item count per case in a same-day before-and-after run.
 - **SC-004**: Each of the 10 benchmark answers (scored and probes) completes within the miner's 30-second function limit (`maxDuration` in `miner/vercel.json`); at least 9 of 10 complete within 20 seconds. Times are reported per case, not as a percentile.
 - **SC-005**: The two Python upgrades from the failed run (urllib3 and werkzeug, as pinned in `borodedamie/content-place-api`) each get a `found` answer bought from 7314 through Telegraph: two paid purchases, about 0.04 test USDC in total, approved separately.
+- **SC-006**: The Werkzeug 2.3.8 → 3.0.6 upgrade asked in each of the contract's tool forms (at least: plain PyPI, `uv add`, `poetry add` with `^`, a `pyproject.toml` PEP 621 line, a Poetry `pyproject.toml` line, a `uv.lock` entry, a `poetry.lock` entry, a `requirements.txt` line with extras and a marker, `pip install` with `~=`) resolves to the same from and to versions and the same change list in every case.
+- **SC-007**: Every specifier and constraint form in research R11 resolves as its tool does, checked against a table of expected resolutions over a recorded release list.
+- **SC-008**: For one fixture repository per layout in research R13 (uv, Poetry, PDM, Pipenv, PEP 621 without a lock, requirements with ranges and includes, setup.cfg, literal setup.py, a monorepo with two projects), the bot's scan lists every direct dependency with the installed version the tool's lockfile or pin gives, and lists every git, URL, path or computed dependency as not checked. Zero repository code is executed during the scan.
 
 ## Assumptions
 
 - PyPI's public JSON project data is reachable without a key and is the source of truth for versions and publish times.
 - Most Python projects worth upgrading link a GitHub repository; packages hosted elsewhere (GitLab, own site) get `not_found` in this version.
-- The bot keeps sending exact pinned versions, so ranges and markers are rare in practice.
+- The bot sends exact pinned versions, but people and coding assistants paste uv, Poetry and pip forms with ranges, extras and markers (US5).
 - The question wording for npm stays as the bot sends it today; only the PyPI question adds a marker.
 - Telegraph's ranking tests for the intent are general questions, so this feature does not change 7314's rank. It adds PyPI capability; it does not address ranking.
-- Python projects managed with uv or Poetry (`uv.lock`, `poetry.lock`, `pyproject.toml`) are not scanned by the bot today: it reads only exact `==` pins in `requirements*.txt`. The miner answers the question whatever file the version came from; scanning those lockfiles is a separate bot feature, out of scope here.
+- The miner covers every install method whose packages come from PyPI: pip, uv, Poetry, Pipenv, PDM and Hatch (US5). Conda is a different package source and is out of scope (FR-016).
+- The PR Agent bot finds dependencies only in `requirements*.txt` exact pins today. Reading every Python layout and updating lockfiles in its PRs is in scope (US6), as a bot change shipped in its own PR after the miner.
