@@ -6,7 +6,7 @@
 
 ## Summary
 
-Miner 7314 learns a second ecosystem. A question that names PyPI is resolved against PyPI's JSON API instead of the npm registry; everything after resolution (GitHub releases, changelogs, migration guides, extraction, excerpt verification, OSV, rendering, caching) is reused. Three gaps make that possible:
+Miner 7314 learns a second ecosystem. A question that names PyPI is resolved against PyPI's JSON API instead of the npm registry; everything after resolution (GitHub releases, changelogs, migration guides, extraction, excerpt verification, OSV, rendering, caching) is reused. Three gaps make that possible, plus two additions (1 Dec 2026): input adapters for every Python tool's question forms with constraint resolution (US5), and a bot inventory of Python repository layouts (US6, separate bot PR):
 
 1. **Versions.** The miner orders versions with `semver`. Python uses PEP 440. Most real releases (`2.0.0`, `3.1`, `2.0.0rc1`) map one-to-one onto semver, so a small mapping (`pep440.ts`) turns them into semver for ordering and keeps the PyPI spelling for display. Versions that do not map (epochs, post, dev, local, four or more parts) are never guessed: a requested one gives `out_of_scope`; a published one is placed only as far as can be established (research R1), and coverage is partial if it is or may be inside the range. No new dependency in the miner.
 2. **Registry record.** `pypi.ts` reduces the PyPI JSON to the same shape the rest of the miner reads from an npm packument (name, versions, publish times, latest, repository, homepage), so `github.ts` and `answer.ts` keep one code path.
@@ -40,9 +40,9 @@ The question names the ecosystem ("PyPI package werkzeug"); no marker keeps toda
 | --- | --- |
 | KISS, no abstraction before the third use | Pass: no ecosystem plugin layer. PyPI-only branches sit where behaviour differs (parse, cache, resolve, changelog discovery, heading matching, coverage, OSV, affected, render); everything else is shared. Two ecosystems do not justify an interface; the npm fixture regression test (T005) guards every branch. |
 | No new dependency without approval | Pass: PEP 440 mapping in-house; `@renovatebot/pep440` only with approval. |
-| Ask before changes touching more than 3 files or 2 modules | **Needs approval**: about 12 miner files; the bot change (User Story 4) is a second module and a separate PR. |
+| Ask before changes touching more than 3 files or 2 modules | **Needs approval**: about 12 miner files; the bot change (US4 and US6: new Python readers, scan.ts rewiring, a TOML parser dependency) is a second module and a separate PR. |
 | Never make a paid Telegraph request without approval | Pass: tests use fixtures; the two live purchases through Telegraph (T036) are marked ⚠. |
-| Docs in sync | Pass: miner USAGE and README (T030) and the root README "Works with" and Limitations (T035) are updated in the same PRs. |
+| Docs in sync | Pass: miner USAGE and README (T030, T043) and the root README "Works with" and Limitations (T035, T051) are updated in the same PRs. |
 
 ## Project Structure
 
@@ -66,10 +66,10 @@ miner/specs/002-pypi-release-answers/
 
 ```text
 miner/src/
-├── parse.ts            # ecosystem marker; PyPI name rule
-├── pep440.ts           # NEW: PEP 440 → semver mapping, canonical names
+├── parse.ts            # ecosystem marker; PyPI name rule; Python tool-form adapters (US5)
+├── pep440.ts           # NEW: PEP 440 → semver mapping, canonical names; constraints and candidates (US5)
 ├── pypi.ts             # NEW: fetch + reduce PyPI JSON to the packument shape
-├── resolve.ts          # branch on ecosystem; yanked skipped for default "from"
+├── resolve.ts          # branch on ecosystem; yanked skipped for default "from"; constraints → candidate (US5)
 ├── types.ts            # NormalizedRequest.ecosystem: "npm" | "PyPI"
 ├── cache.ts            # repeatKey includes ecosystem for PyPI only
 ├── safeFetch.ts        # allow GET pypi.org/pypi/<name>/json
@@ -82,9 +82,12 @@ miner/src/
 miner/test/             # fixtures/pypi/*, new unit tests
 miner/bench/            # PyPI benchmark cases
 
-bot/src/                # User Story 4, separate PR
+bot/src/                # US4 and US6, separate PR
 ├── miner-assessment.ts # PyPI question; answer schema accepts PyPI; PEP 503/440 matching and change filter
-└── purchase.ts         # drop the npm-only guard for 7314
+├── purchase.ts         # drop the npm-only guard for 7314
+├── python-locks.ts     # NEW (US6): uv.lock, poetry.lock, pdm.lock, pylock.toml, Pipfile.lock
+├── python-declarations.ts # NEW (US6): pyproject.toml, hatch.toml, Pipfile, requirements, setup.cfg, literal setup.py
+└── scan.ts             # wire the readers in; version state and scope
 ```
 
 **Structure Decision**: single project, existing layout. Two new files (`pep440.ts`, `pypi.ts`) because both are self-contained and testable alone; everything else is an edit in place.

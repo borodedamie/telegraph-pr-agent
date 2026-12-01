@@ -126,7 +126,7 @@ Paths are relative to `miner/` unless they start with `bot/`.
 
 - [ ] T037 [P] [US5] Constraint tests in test/unit/pep440.test.ts: every row of research R11 over a recorded release list (`test/fixtures/pypi/werkzeug.json`), including `^0.2.3`, `^0.0.3`, `~2`, `==2.3.*`, `!=`, `===`, comma-joined sets, pre-releases excluded unless named, **a constraint only a pre-release satisfies → that pre-release** (PEP 440), yanked and no-file releases skipped, no satisfying release → none
 - [ ] T038 [US5] Implement `parseConstraint(text, dialect)` and `highestSatisfying(constraint, packument)` in src/pep440.ts (R11): PEP 440 specifier sets and Poetry constraints as intervals over the mapped versions
-- [ ] T039 [P] [US5] Parse tests in test/unit/parse.test.ts for every row of the contract's tool-form table (14 rows: plain, uv, Poetry, PEP 621, pip, Pipenv, PDM, Hatch, `uv.lock`, `poetry.lock`, `pdm.lock`, `Pipfile.lock`, `pylock.toml`, requirement line), each producing the same normalised request, plus: tool names as the package (`uv`, `pip`, `poetry`, `hatch`, `pdm`), an unlisted form rejected with its reason, npm and a Python file in one question → `needs_clarification`, conda → `out_of_scope`, `git+https://…` and `--index-url` → `out_of_scope`; all existing npm parse tests unchanged
+- [ ] T039 [P] [US5] Parse tests in test/unit/parse.test.ts for every row of the contract's tool-form table (14 rows: plain, uv, Poetry, PEP 621, pip, Pipenv, PDM, Hatch, `uv.lock`, `poetry.lock`, `pdm.lock`, `Pipfile.lock`, `pylock.toml`, requirement line), each giving the same package and resolved from and to (where the row states them exactly), plus: tool names as the package (`uv`, `pip`, `poetry`, `hatch`, `pdm`), an unlisted form rejected with its reason, npm and a Python file in one question → `needs_clarification`, conda → `out_of_scope`, `git+https://…` and `--index-url` → `out_of_scope`; all existing npm parse tests unchanged
 - [ ] T040 [US5] Extend src/parse.ts (R12) with input adapters that all return one normalised request: the command, tool-name and file markers; PEP 508 requirement lines (extras and markers stripped), Poetry `name = "…"` and inline tables, `poetry add name@…`, Pipfile entries, Hatch `dependencies` / `extra-dependencies` items, lockfile entries (`uv.lock`, `poetry.lock`, `pdm.lock`, `pylock.toml`, `Pipfile.lock`); specifiers kept as `fromRequested` / `toRequested`; conda and non-PyPI sources answered `out_of_scope` with the reason
 - [ ] T041 [US5] Resolve specifiers in src/resolve.ts `resolvePypi`: an exact or lockfile version as today, otherwise `highestSatisfying`; none → `not_found` naming the closest releases; the answer's line reads "Requested <constraint>; highest PyPI candidate satisfying it: <version>", never "what the tool installs"
 - [ ] T042 [US5] End-to-end in test/unit/answer.pypi.test.ts: all 14 tool forms of the contract give the same `request.fromResolved` / `toResolved` and the same change list as the plain question (SC-006); T005 npm baseline unchanged
@@ -161,7 +161,7 @@ Paths are relative to `miner/` unless they start with `bot/`.
 - [ ] T046 [US6] Tests in bot/test/scan-python.test.ts: for each fixture, the dependencies with version state (`locked`, `pinned`, `assumed` + candidate) and scope (`runtime`, `optional`, `development`, `build`, `environment`, `unknown`); transitive lockfile entries excluded; nothing taken from the `-c` file as a dependency; markers kept as conditions; not-checked entries with reasons (including `dynamic`); a test that no process is spawned during the scan
 - [ ] T047 [US6] Implement lockfile readers (`uv.lock`, `poetry.lock`, `pdm.lock`, `pylock.toml`, `Pipfile.lock`) in bot/src/python-locks.ts
 - [ ] T048 [US6] Implement declaration readers with scope (`pyproject.toml` PEP 621 and extras, `[dependency-groups]`, `[build-system]`, `[tool.poetry]`, `[tool.uv]`, `[tool.pdm]`, `[tool.hatch.envs.*]`; `hatch.toml`; `Pipfile`; requirements with `-r` includes and separate `-c` constraints; `setup.cfg` and literal `setup.py` with `extras_require`) in bot/src/python-declarations.ts
-- [ ] T049 [US6] Wire them into bot/src/scan.ts: one project per directory; version state and scope on every entry; buy only for direct `runtime` dependencies in state `locked` or `pinned`; advisories on `assumed` candidates reported apart and never as a finding or a `blocked` verdict; replace today's "Python manifest is not resolved here" skips; requirements `==` behaviour unchanged for existing installs
+- [ ] T049 [US6] Wire them into bot/src/scan.ts: one project per directory; version state and scope on every entry; buy for direct `runtime` and `development` dependencies in state `locked` or `pinned` (as today); `assumed` dependencies get no purchase and no PR and go in a separate "not pinned" run-summary section with any candidate advisory; replace today's "Python manifest is not resolved here" skips; requirements `==` behaviour unchanged for existing installs
 - [ ] T050 [US6] Report-only for lockfile projects (research R14): name the declaration change and the local command to regenerate the lockfile; open no PR for them. PRs stay limited to `requirements*.txt` exact pins.
 - [ ] T051 [P] [US6] Root README "Works with" lists the supported Python layouts, the version states and scopes, and what is not checked (conda, private indexes, git / URL / path, dynamic or computed dependencies, lockfile regeneration)
 
@@ -199,14 +199,15 @@ Paths are relative to `miner/` unless they start with `bot/`.
 ## Implementation Strategy
 
 1. **MVP**: Phases 1–4. The miner answers PyPI questions from fixtures; npm byte-identical.
-2. Add US3 (security), then docs and benchmark; deploy with approval.
-3. Bot PR (US4); then two approved paid purchases to prove SC-005.
+2. Add US3 (security), then US5 (Python tool forms, Phase 5b), then docs and benchmark; deploy with approval. Do not deploy before Phase 5b.
+3. Bot PR: US6 (layout inventory, Phase 7a) and US4 (ask 7314, Phase 7); then two approved paid purchases to prove SC-005.
 
 ## Approval Summary
 
 | Task | Why |
 | --- | --- |
-| Whole miner PR | touches about 12 files (AGENTS.md: ask before more than 3 files) |
+| Whole miner PR | touches about 12 files (AGENTS.md: ask before more than 3 files); approved 1 Dec 2026 ("implement") |
+| Bot PR (US4 + US6) | a second module: new Python readers, scan.ts rewiring, purchase and assessment changes |
 | T032 | production deploy |
 | T036 | two paid Telegraph requests, about 0.04 test USDC (approved 1 Dec 2026, when ready) |
 | T045 | new bot dependency: a TOML parser |

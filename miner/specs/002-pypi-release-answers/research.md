@@ -44,7 +44,7 @@ Date: 2026-12-01. Values below come from the miner code on `upstream/main` (c111
 
 ## R6. Ecosystem in the question and in cache keys
 
-- **Decision**: markers `PyPI`, `pypi.org`, `Python package` (case-insensitive) set PyPI; `pip` is not a marker because it is also a package name; `npm` sets npm; both → `needs_clarification`. The markers are filler words for name finding. PyPI names must match `^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$` (PEP 508: starts and ends with a letter or digit, no scopes), then are normalised per R3. `repeatKey` today hashes only package and versions (`cache.ts:215`): it adds `ecosystem` to the identity only when the ecosystem is PyPI, so every npm key stays the same. `answerKey` hashes the whole `NormalizedRequest`, which already carries `ecosystem: "npm"`, so npm keys are unchanged there too.
+- **Decision**: markers `PyPI`, `pypi.org`, `Python package` (case-insensitive) set PyPI, and so do the commands, tool names and files of R12; the bare word `pip` is not a marker because it is also a package name (the command `pip install` is); `npm` sets npm; both → `needs_clarification`. The markers are filler words for name finding. PyPI names must match `^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$` (PEP 508: starts and ends with a letter or digit, no scopes), then are normalised per R3. `repeatKey` today hashes only package and versions (`cache.ts:215`): it adds `ecosystem` to the identity only when the ecosystem is PyPI, so every npm key stays the same. `answerKey` hashes the whole `NormalizedRequest`, which already carries `ecosystem: "npm"`, so npm keys are unchanged there too.
 - **Rationale**: without the ecosystem in `repeatKey`, "requests 2.31.0 → 2.32.0" on npm and PyPI would share an answer.
 
 ## R7. Processing version
@@ -127,7 +127,7 @@ Supported public-PyPI layouts; everything else is reported as not checked.
 | PEP 751 | `pylock.toml` | `locked` | the `[project]` it locks |
 | Pipenv | `Pipfile.lock` + `Pipfile` | `locked` | `[packages]` (runtime), `[dev-packages]` (development) |
 | PEP 621, no lock | `pyproject.toml` | `pinned` / `assumed` | `[project]` (runtime, optional) |
-| pip | `requirements*.txt`, `requirements/*.txt`, `-r` includes | `pinned` / `assumed` | each line (runtime unless the file name says dev or test: development) |
+| pip | `requirements*.txt`, `requirements/*.txt`, `-r` includes | `pinned` / `assumed` | each line (`development` when the file name says dev or test, else `runtime`; both are bought for, as today) |
 | setuptools | `setup.cfg`; literal `setup.py` | `pinned` / `assumed` | `install_requires` (runtime), `extras_require` (optional) |
 | all | `pyproject.toml` | as above | `[build-system].requires` (build) |
 
@@ -135,7 +135,7 @@ Supported public-PyPI layouts; everything else is reported as not checked.
 - **`-r` vs `-c`**: a `-r` file adds requirements; a `-c` file only narrows versions of requirements declared elsewhere and adds none.
 - **Markers** (`; python_version < "3.10"`, `sys_platform`) are kept as conditions on the dependency; the scan cannot know the target environment, so it does not drop or evaluate them.
 - **Not checked, with reason**: git, URL, path and private-index sources; `dynamic = ["dependencies"]` in `pyproject.toml`; computed `setup.py`; files in formats not listed.
-- **Buying**: by default only direct `runtime` dependencies in state `locked` or `pinned`; the other scopes and states are listed without a purchase.
+- **Buying**: direct dependencies in state `locked` or `pinned` with scope `runtime` or `development` (the bot buys for dev pins and npm `devDependencies` today; that stays). `optional`, `build`, `environment` and `unknown`, and every `assumed` dependency, are listed without a purchase; `assumed` ones go in a separate "not pinned" section with any advisory for the candidate.
 - Lockfiles and `pyproject.toml` / `hatch.toml` are parsed with a TOML parser (a new bot dependency, needs approval); the rest with text rules. Nothing is executed.
 - Monorepos: each directory with its own `pyproject.toml`, `Pipfile` or requirements file is one project.
 

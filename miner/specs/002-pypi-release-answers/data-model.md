@@ -38,6 +38,30 @@ Gains `unordered: { version, placement: "inside" | "maybe" }[]`, PyPI only and o
 
 Unchanged. For PyPI the `registry` source URL is `https://pypi.org/pypi/<name>/json`, trust `official`.
 
+## Version constraint (US5)
+
+| Field | Meaning |
+| --- | --- |
+| `fromRequested`, `toRequested` | as written: an exact version (`2.3.8`), a PEP 440 specifier set (`>=2.3,<3`) or a Poetry constraint (`^2.3`, `~2.3`) |
+| `fromResolved`, `toResolved` | an exact or lockfile version as given; a constraint becomes the highest published PyPI candidate satisfying it (research R11) |
+| `fromAssumed` | true when the from-version came from a constraint or was defaulted, not stated exactly |
+
+The answer text names a constraint's result as "highest PyPI candidate satisfying it", never as what a package manager installs.
+
+## Scanned Python dependency (US6, bot)
+
+| Field | Values |
+| --- | --- |
+| `project` | directory of the project (one per `pyproject.toml`, `Pipfile` or requirements file) |
+| `source` | the file it was read from |
+| `name` | PEP 503 name |
+| `constraint` | as written, or null for a lockfile-only entry |
+| `state` | `locked`, `pinned`, `assumed` |
+| `version` | the locked or pinned version; for `assumed`, the candidate |
+| `scope` | `runtime`, `optional`, `development`, `build`, `environment`, `unknown` |
+| `markers` | environment markers, kept as written |
+| `notChecked` | null, or the reason (git, URL, path, private index, dynamic, computed) |
+
 ## Cache keys
 
 - `answerKey`: unchanged code; the request carries the ecosystem, and npm requests already hashed `ecosystem: "npm"`, so npm keys do not change.
