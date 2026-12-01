@@ -388,6 +388,15 @@ Each installation keeps its own public ledger on its `ledger` branch, so evidenc
 
 ⁸ `officialpaul/code-generator` is a fork of `borodedamie/code-generator` by a developer with no connection to the team. They had no Telegraph wallet, so a team member gave them the key of the team test wallet `0xA013…1713` (footnote ⁶); Telegraph's signal records show that payer. One run on 27 Nov 2026 (11:54 UTC) bought 4 answers: 3 from miner 7314 and 1 from ranked miner 780019 (unusable), and opened 3 PRs; the owner merged PR #1 (`express` 4.22.3 → 5.3.0) into the default branch `main` at 12:08 UTC.
 
+**PyPI test purchases (not in the totals above).** On 1 Dec 2026 a team wallet bought two PyPI answers from miner 7314 through Telegraph (escrow, epoch 94, 0.02 USDC each), for the versions pinned in `borodedamie/content-place-api`. They were made with a script (`miner/bench/buy-pypi.mts`), not by the Action, so they have no ledger row:
+
+| Question | Outcome | Receipt | Signal |
+| --- | --- | --- | --- |
+| urllib3 1.26.16 → 2.8.0 | found: 51 breaking, 21 deprecations, 18 security fixes; coverage partial (8 of 26 releases) | `0x10404234c48d47126541f90652907d0bc84f83ce8a85265e4aac0686b0e06bae` | `0x971cce35c1c7647fee34cd397b383d87ef14088d6e33155db67d094c4f874b96` |
+| Werkzeug 2.3.6 → 3.1.9 | found: 3 breaking, 1 deprecation, 8 security fixes; coverage partial (1 of 19 releases) | `0x0c3cf4ba87cc218cca6d8776f8cb4c380f94ed0ae23ed70a669e7ed00752bc35` | `0x827391da4f6e89a37e91c8fbd21d86f9c9921351482edddebb81b4b1084848b6` |
+
+An earlier attempt of the same script broke on a local proxy error mid-reply; it may have been charged a further 0.02 USDC without a receipt.
+
 How the list is kept: every hour until 1 Dec, the **Find installs of the Action** workflow (`.github/workflows/find-installs.yml`) runs `scripts/find-installs.mjs`. Its main source is a GitHub PR search for the bot's branch prefix `fix/telegraph-dependency-`, which finds every repository where the bot has opened a PR, usually within minutes; code search and the repository's dependents page are extra sources. It publishes the list as `installs.json` on this repository's `ledger` branch. The dashboard's default view lists a repository found that way under "Found automatically, not verified", with a link to its own view, and leaves it out of every total: anyone can create a branch with that prefix and a ledger with made-up rows. It joins the totals and this index only after a team member checks it and adds it to the known list (`KNOWN_INSTALLS` in `web/src/accounting.js`). Each new repository, team or outside, is also reported on the issue "Installs of the Action". An installation whose runs never reached a PR can still be missing; it can open an issue to be added.
 
 If you try the Action, open an issue with what you ran, the signal hash and whether the answer was useful. That is the kind of independent test the project needs.

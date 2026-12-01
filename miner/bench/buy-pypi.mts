@@ -1,6 +1,6 @@
 // T036: two paid purchases from miner 7314 only (no fallback to other miners), 0.04 test USDC cap.
-// Prints receipts, never the key. Run from bot/ so its dependencies resolve:
-//   cd /home/dl/_prog/telegraph-pr-agent/bot && npx tsx --env-file=.env ../miner/bench/buy-pypi.mts
+// Prints receipts, never the key. Run from miner/ (tsx lives there; bot/src resolves its own packages):
+//   cd /home/dl/_prog/telegraph-pr-agent/miner && npx tsx --env-file=../bot/.env bench/buy-pypi.mts
 import { writeFileSync } from "node:fs";
 import { IntelligenceClient } from "../../bot/src/x402.js";
 
