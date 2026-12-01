@@ -120,7 +120,8 @@ Paths are relative to `miner/` unless they start with `bot/`.
 
 ## Phase 6: Docs, benchmark and deploy (miner PR)
 
-- [ ] T030 [P] Document PyPI questions in USAGE.md and README.md: the marker, the supported version subset, what is not covered (non-GitHub projects, epochs, post and dev releases, four-part versions)
+- [x] T030 [P] Document PyPI questions in USAGE.md and README.md: the marker, the supported version subset, what is not covered (non-GitHub projects, epochs, post and dev releases, four-part versions)
+  - README has a "PyPI questions (built, not deployed)" section stating it is fixture-tested only; USAGE, which describes production, still says npm only and links there. Both get updated to "live" at T032.
 - [ ] T031 Add the 10 PyPI cases, with expected breaking changes whose quotes are checked word for word against their sources, to bench/transitions.json; run `pnpm --filter ./miner bench`; record in bench/report.md, per case and in total: found or not, true and false positives, recall and precision of breaking changes against the SC-001 thresholds (80% recall, 90% precision, set before the run), excerpt verification failures (SC-002, must be 0) and times (SC-004); compare the npm cases' outcome and item count with bench/npm-baseline.json on the same day (SC-003)
 - [ ] T032 ⚠ Re-check on the node that 7314's registration still lists `success_values: [found, not_found, needs_clarification, out_of_scope]` (research R10); deploy to Vercel (no environment change); run the quickstart smoke checks against production with the miner key (unpaid, direct to the miner, not through Telegraph)
 
