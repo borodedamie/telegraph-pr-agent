@@ -64,6 +64,6 @@ The answer text names a constraint's result as "highest PyPI candidate satisfyin
 
 ## Cache keys
 
-- `answerKey`: unchanged code; the request carries the ecosystem, and npm requests already hashed `ecosystem: "npm"`, so npm keys do not change.
+- `answerKey`: npm requests hash the whole request as before (they already carried `ecosystem: "npm"`), so npm keys do not change. PyPI requests hash the ecosystem, the PEP 503 name, `fromResolved`, `toResolved` and whether the from-version was assumed, not the requested forms: every form of one upgrade shares one cached answer, and a hit restates `fromRequested` / `toRequested` and the "Requested … resolved …" line for the asker (R6).
 - `repeatKey`: adds `ecosystem` to the hashed identity only for PyPI; npm keys do not change.
 - Processing version stays `p10` (research R7).

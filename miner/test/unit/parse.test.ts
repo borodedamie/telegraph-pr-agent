@@ -151,4 +151,32 @@ describe("parse: Python tool forms (002 US5, contract tool-form table)", () => {
   it("asks for clarification when two different packages are named", () => {
     expect(parse('uv add "flask>=3" — we have werkzeug 2.3.8')).toMatchObject({ kind: "needs_clarification" });
   });
+
+  const WERKZEUG_UP = (from: string, to: string) => ({ kind: "ok", ecosystem: "PyPI", package: "werkzeug", fromRequested: from, toRequested: to });
+
+  it("does not read the Python interpreter as a package", () => {
+    expect(parse('pyproject.toml [tool.poetry.dependencies]\npython = "^3.10"\nwerkzeug = "~2.3"\nupgrading werkzeug to 3.0.6')).toEqual(WERKZEUG_UP("~2.3", "3.0.6"));
+    expect(parse("requirements.txt pins werkzeug==2.3.8 and we run python >= 3.10; what changes in 3.0.6?")).toEqual(WERKZEUG_UP("==2.3.8", "3.0.6"));
+  });
+
+  it("reads a pasted pyproject snippet as PyPI without the file name", () => {
+    expect(parse('[project]\nrequires-python = ">=3.9"\ndependencies = ["werkzeug>=2.3,<2.4"]\nwhat changes in werkzeug 3.0.6?')).toEqual(WERKZEUG_UP(">=2.3,<2.4", "3.0.6"));
+  });
+
+  it("ignores the other packages of a pasted lockfile or dependency list", () => {
+    const lock = 'uv.lock:\n[[package]]\nname = "flask"\nversion = "2.3.3"\n[[package]]\nname = "werkzeug"\nversion = "2.3.8"\n';
+    expect(parse(`${lock}What changes in werkzeug 3.0.6?`)).toEqual(WERKZEUG_UP("2.3.8", "3.0.6"));
+    expect(parse(`${lock}upgrade to werkzeug==3.0.6`)).toEqual(WERKZEUG_UP("2.3.8", "==3.0.6"));
+    expect(parse('pyproject.toml werkzeug = "^2.3" flask = "^2.0" upgrading werkzeug to 3.0.6')).toEqual(WERKZEUG_UP("^2.3", "3.0.6"));
+  });
+
+  it("counts the same version stated twice once", () => {
+    expect(parse("requirements.txt: werkzeug==2.3.8 (we are on 2.3.8) → 3.0.6")).toEqual(WERKZEUG_UP("==2.3.8", "3.0.6"));
+    expect(parse('poetry.lock: name = "werkzeug" version = "2.3.8" — what changes from werkzeug 2.3.8 to 3.0.6?')).toEqual(WERKZEUG_UP("2.3.8", "3.0.6"));
+  });
+
+  it("keeps the npm form name@version on npm for packages named like Python tools", () => {
+    expect(parse("What changed in uv@1.0.0 to 2.0.0?")).toMatchObject({ ecosystem: "npm", package: "uv" });
+    expect(parse("What changed in poetry@1.0.0 to 2.0.0?")).toMatchObject({ ecosystem: "npm", package: "poetry" });
+  });
 });

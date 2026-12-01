@@ -23,7 +23,7 @@ import { verify, type VerifySource } from "./extract/verify.js";
 import { confidence, selectOutcome, type OutcomeState } from "./outcome.js";
 import { canonicalName, placeUnordered } from "./pep440.js";
 import { parse } from "./parse.js";
-import { render, type Lookups } from "./render.js";
+import { render, restateRequest, type Lookups } from "./render.js";
 import { pypiSpelling, resolve } from "./resolve.js";
 import { Timeout, TooLarge, Upstream, safeFetch } from "./safeFetch.js";
 import { retrieveComparisons } from "./sources/compare.js";
@@ -154,7 +154,7 @@ export async function answerQuestion(query: string, deps: PipelineDeps): Promise
   // A repeat within the pointer's hour is served without touching npm, GitHub or OSV (SC-006 repeat latency).
   const repeat = repeatKey(parsed, processingBase);
   const repeated = await getRepeat(deps.store, repeat);
-  if (repeated !== null) return fromCache(repeated, metrics);
+  if (repeated !== null) return fromCache(repeated, metrics, parsed);
 
   const budget = new Budget(limits, now);
   const retrieval = newRetrieval(deps.store, budget, deps.fetcher ?? safeFetch);
@@ -286,7 +286,7 @@ export async function answerQuestion(query: string, deps: PipelineDeps): Promise
     const cached = await getAnswer(deps.store, key);
     if (cached !== null) {
       await putRepeat(deps.store, repeat, key);
-      return fromCache(cached, metrics);
+      return fromCache(cached, metrics, parsed);
     }
 
     const locked = await acquireLock(deps.store, key, limits.maxTimeMs);
@@ -294,7 +294,7 @@ export async function answerQuestion(query: string, deps: PipelineDeps): Promise
       const waited = await waitForAnswer(deps.store, key, Number(deps.env.LOCK_WAIT_MS || LOCK_WAIT_DEFAULT_MS));
       if (waited !== null) {
         await putRepeat(deps.store, repeat, key);
-        return fromCache(waited, metrics);
+        return fromCache(waited, metrics, parsed);
       }
       if (now() - startedAt + limits.maxTimeMs > MAX_DURATION_MS) {
         return finish(simple("temporarily_unavailable", shown, [registrySource]));
@@ -333,11 +333,17 @@ export async function answerQuestion(query: string, deps: PipelineDeps): Promise
   }
 }
 
-function fromCache(json: string, metrics: PipelineResult["metrics"]): PipelineResult {
-  const answer = Answer.parse(JSON.parse(json));
+/** A PyPI answer is shared by every form of the same upgrade (cache.answerKey): it echoes this question's versions. */
+function fromCache(
+  json: string,
+  metrics: PipelineResult["metrics"],
+  asked: { fromRequested: string | null; toRequested: string }
+): PipelineResult {
+  const cached = Answer.parse(JSON.parse(json));
+  const answer = cached.request?.ecosystem === "PyPI" ? restateRequest(cached, asked.fromRequested, asked.toRequested) : cached;
   metrics.cacheHit = true;
   describeAnswer(answer, metrics);
-  return { json, answer, cacheHit: true, metrics };
+  return { json: answer === cached ? json : JSON.stringify(answer), answer, cacheHit: true, metrics };
 }
 
 function toSource(

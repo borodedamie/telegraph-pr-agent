@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { Redis } from "@upstash/redis";
 import { z } from "zod";
 import type { Answer, NormalizedRequest } from "./types.js";
+import { canonicalName as canonicalPypiName } from "./pep440.js";
 import { PROCESSING_VERSION } from "./version.js";
 
 export interface Store {
@@ -188,7 +189,20 @@ export async function getSnapshot(store: Store, snapshotKey: string): Promise<st
 // --- Answer cache ---
 
 export function answerKey(request: NormalizedRequest, contentHashes: string[], processingVersion: string): string {
-  const identity = canonicalJson({ request, hashes: [...contentHashes].sort(), processingVersion });
+  // A PyPI question can be asked in many forms (`werkzeug>=3.0,<3.1`, `werkzeug@~3.0.6`, a lockfile line) that
+  // resolve to the same upgrade; they share one answer and one model pass (002 US5). The asked versions are
+  // restated on a hit (render.restateRequest). npm keys are unchanged (FR-010).
+  const keyed =
+    request.ecosystem === "PyPI"
+      ? {
+          ecosystem: "PyPI",
+          package: canonicalPypiName(request.package),
+          fromResolved: request.fromResolved,
+          toResolved: request.toResolved,
+          fromAssumedLine: request.fromAssumed && request.fromRequested === null,
+        }
+      : request;
+  const identity = canonicalJson({ request: keyed, hashes: [...contentHashes].sort(), processingVersion });
   return `answer:${sha256Hex(identity)}`;
 }
 

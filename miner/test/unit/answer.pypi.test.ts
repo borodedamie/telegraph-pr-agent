@@ -232,6 +232,29 @@ describe("US5: every Python tool form gives the same answer (002 T042, SC-006)",
     expect(answer.answer).toContain("Requested 2.3.8 → >=3.0,<3.1; resolved 2.3.8 → 3.0.6 (a range resolves to the highest PyPI candidate satisfying it");
   });
 
+  it("adds no range note when both versions were exact", async () => {
+    const { answer } = await ask("requirements.txt: werkzeug==2.3.8 → 3.0.6", WERKZEUG);
+    expect(answer.answer).toContain("Requested ==2.3.8 → 3.0.6; resolved 2.3.8 → 3.0.6.");
+    expect(answer.answer).not.toContain("a range resolves");
+  });
+
+  it("serves every form of one upgrade from one cache entry, echoing each question's own versions", async () => {
+    const store = new MemoryStore();
+    const { fetcher } = fixtureFetcher(WERKZEUG);
+    const run = (question: string) => answerQuestion(question, { store, env: {}, fetcher, caller: null });
+    const first = await run(FORMS[0]);
+    expect(first.cacheHit).toBe(false);
+    const ranged = await run(FORMS[1]);
+    expect(ranged.cacheHit).toBe(true);
+    // What the ranged question gets when it is computed on its own, apart from retrieval times.
+    const untimed = (json: string) => json.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "T");
+    expect(untimed(ranged.json)).toBe(untimed((await ask(FORMS[1], WERKZEUG)).json));
+    expect(ranged.answer.request).toMatchObject({ fromRequested: "2.3.8", toRequested: ">=3.0,<3.1" });
+    // The plain question is still served its own text, from its repeat pointer.
+    const again = await run(FORMS[0]);
+    expect(again.json).toBe(first.json);
+  }, 15_000);
+
   it("answers not_found when no release satisfies the range", async () => {
     const { answer } = await ask('uv add "werkzeug>=9" — we have werkzeug 2.3.8', WERKZEUG);
     expect(answer.outcome).toBe("not_found");

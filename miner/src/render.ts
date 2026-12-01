@@ -1,6 +1,7 @@
 // Plain-text rendering of an answer (FR-013): the `answer` field, readable without the structured parts.
 import semver from "semver";
 import type { Advisory, Answer, ChangeItem, Coverage } from "./types.js";
+import { toSemver } from "./pep440.js";
 
 type Renderable = Omit<Answer, "answer" | "summary" | "confidence">;
 
@@ -182,14 +183,8 @@ export function render(
   if (request.fromAssumed && request.fromRequested === null) {
     lines.push(`(from version assumed: ${request.fromResolved}, the latest stable release before the ${request.toResolved} line)`);
   }
-  const requestedFrom = request.fromRequested ?? "(not given)";
-  if (request.fromRequested !== request.fromResolved || request.toRequested !== request.toResolved) {
-    lines.push(
-      request.ecosystem === "PyPI"
-        ? `Requested ${requestedFrom} → ${request.toRequested}; resolved ${request.fromResolved} → ${request.toResolved} (a range resolves to the highest PyPI candidate satisfying it, not to what a package manager would install).`
-        : `Requested ${requestedFrom} → ${request.toRequested}; resolved ${request.fromResolved} → ${request.toResolved}.`
-    );
-  }
+  const requested = requestedLine(request);
+  if (requested !== null) lines.push(requested);
   lines.push(coverageLine(answer.coverage!));
   lines.push(securityLine(answer.security));
   const unassessed = lookups.unassessed ?? [];
@@ -229,6 +224,39 @@ export function render(
   lines.push(...advisoryLines(answer));
   lines.push("", sourcesLine(answer));
   return { answer: lines.join("\n"), summary: summaryFor(answer) };
+}
+
+// A PyPI request that is not one exact version: a constraint (`>=3.0,<3.1`, `^3.0`), resolved to a candidate.
+function isPypiRange(spec: string | null): boolean {
+  return spec !== null && toSemver(spec.replace(/^===?/, "")) === null;
+}
+
+function requestedLine(request: NonNullable<Answer["request"]>): string | null {
+  if (request.fromRequested === request.fromResolved && request.toRequested === request.toResolved) return null;
+  const head = `Requested ${request.fromRequested ?? "(not given)"} → ${request.toRequested}; resolved ${request.fromResolved} → ${request.toResolved}`;
+  if (request.ecosystem === "PyPI" && (isPypiRange(request.fromRequested) || isPypiRange(request.toRequested))) {
+    return `${head} (a range resolves to the highest PyPI candidate satisfying it, not to what a package manager would install).`;
+  }
+  return `${head}.`;
+}
+
+/**
+ * PyPI answers are cached by resolved versions, so every way of asking for the same upgrade shares one answer
+ * (002 US5). A cached answer still echoes the question that computed it; this puts the current question's
+ * requested versions in its place. Only the "Requested … resolved …" line depends on them.
+ */
+export function restateRequest(answer: Answer, fromRequested: string | null, toRequested: string): Answer {
+  const request = answer.request;
+  if (request === null || (request.fromRequested === fromRequested && request.toRequested === toRequested)) return answer;
+  const restated = { ...request, fromRequested, toRequested };
+  if (answer.outcome !== "found" || answer.coverage === null) return { ...answer, request: restated };
+  const before = requestedLine(request);
+  const after = requestedLine(restated);
+  const lines = answer.answer.split("\n").filter((line) => line !== before);
+  const at = lines.indexOf(coverageLine(answer.coverage));
+  if (at === -1) throw new Error("cached answer has no coverage line to place the requested versions before");
+  if (after !== null) lines.splice(at, 0, after);
+  return { ...answer, request: restated, answer: lines.join("\n") };
 }
 
 function keyChangesLine(changes: ChangeItem[]): string | null {
