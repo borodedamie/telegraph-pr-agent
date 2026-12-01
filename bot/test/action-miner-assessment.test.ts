@@ -13,7 +13,7 @@ const response = () => ({ outcome: "found", request: { ecosystem: "npm", package
   sources: [{ id: "s1", url: "https://expressjs.com/guide/migrating-5.html" }, { id: "s2", url: "https://osv.dev/vulnerability/GHSA-example" }] });
 
 it("asks an exact two-version question understood by the project's miner parser", () => {
-  expect(parse(migrationPrompt(dependency))).toEqual({ kind: "ok", package: "express", fromRequested: "4.21.0", toRequested: "5.0.0" });
+  expect(parse(migrationPrompt(dependency))).toEqual({ kind: "ok", ecosystem: "npm", package: "express", fromRequested: "4.21.0", toRequested: "5.0.0" });
 });
 
 it("adapts quoted changes and fixed advisories into validated findings with coverage caveats", () => {
