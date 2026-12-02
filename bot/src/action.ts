@@ -14,7 +14,7 @@ import {
 } from "./purchase.js";
 import { execFileSync } from "node:child_process";
 import { scanRepository } from "./scan.js";
-import { IntelligenceClient } from "./x402.js";
+import { findMinerId, IntelligenceClient } from "./x402.js";
 import {
   applyAssessment,
   applyFreeUpgrade,
@@ -29,7 +29,12 @@ import {
   type ReconcileOutcome,
 } from "./reconcile.js";
 import { checkPackageManager, checkUpgradeInstallable, UpdatePreparationError } from "./updates.js";
-import { pypiVersionSupported } from "./miner-assessment.js";
+import {
+  MIGRATION_MINER_ID,
+  MIGRATION_MINER_SLUG,
+  MIGRATION_MINER_URL,
+  pypiVersionSupported,
+} from "./miner-assessment.js";
 
 const INTENT_ID = "QUESTION_ANSWERING_GENERAL";
 
@@ -303,12 +308,20 @@ const run = async (): Promise<void> => {
       }
       const provenance = readModelProvenance(process.env, cutoff);
       ledger ??= await openLedger(repository, token);
+      // Telegraph renumbered every miner in Dec 2026 (our 7314 became 5083), so our miner is looked up by slug
+      // and URL on each run; 7314, the default in every existing workflow, means "our miner" whatever its id now.
+      const migrationMinerId = await findMinerId(nodeUrl, INTENT_ID, MIGRATION_MINER_SLUG, MIGRATION_MINER_URL);
+      if (!migrationMinerId)
+        core.warning(
+          `Package Release Intelligence (${MIGRATION_MINER_SLUG}) is not listed as an active ${INTENT_ID} miner; buying from ranked miners instead`,
+        );
       const client = new IntelligenceClient({
         nodeUrl,
         evmPrivateKey: privateKey as `0x${string}`,
         chainId,
         usdcAddress,
-        preferredMinerId,
+        preferredMinerId:
+          preferredMinerId === MIGRATION_MINER_ID && migrationMinerId ? migrationMinerId : preferredMinerId,
         maxPricePerCallUsdc: maxPrice,
         budgetCapUsdc: budget,
       });
@@ -346,6 +359,7 @@ const run = async (): Promise<void> => {
         try {
           purchase = await purchaseAssessment({
             ledger,
+            migrationMinerId,
             repository,
             baseSha,
             dependency,
@@ -389,6 +403,7 @@ const run = async (): Promise<void> => {
         try {
           await applyAssessment({
             root: scan.root,
+            migrationMinerId,
             repository,
             baseBranch,
             baseSha,

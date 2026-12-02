@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   checkManager: vi.fn(), installable: vi.fn(), UpdatePreparationError: class extends Error {}, warning: vi.fn(), info: vi.fn(), NotFoundAssessmentError: class extends Error {}, fetchPr: vi.fn(), InvalidAssessmentError: class extends Error {}, unusable: vi.fn(), notice: vi.fn(), merge: vi.fn(), read: vi.fn(), visibility: vi.fn(), candidates: vi.fn(), open: vi.fn(), purchase: vi.fn(),
   buy: vi.fn(), client: vi.fn(), apply: vi.fn(), failed: vi.fn(), output: vi.fn(),
-  free: vi.fn(),
+  free: vi.fn(), findMiner: vi.fn(),
   inputs: {} as Record<string, string>, proposal: vi.fn(), reconcile: vi.fn(), checkReconciliation: vi.fn(),
 }));
 vi.mock("@actions/core", () => ({
@@ -24,7 +24,7 @@ vi.mock("../src/purchase.js", () => ({ openLedger: mocks.open, purchaseAssessmen
 vi.mock("../src/pull-request.js", () => ({ checkedOutBranch: () => "feature", assertPublicRepository: mocks.visibility }));
 vi.mock("../src/assessment.js", () => ({ NotFoundAssessmentError: mocks.NotFoundAssessmentError, InvalidAssessmentError: mocks.InvalidAssessmentError, assessmentPrompt: () => "assess dependencies", applyAssessment: mocks.apply, applyFreeUpgrade: mocks.free }));
 vi.mock("../src/reconcile.js", () => ({ checkReconciliation: mocks.checkReconciliation, reconcileAttempt: mocks.reconcile }));
-vi.mock("../src/x402.js", () => ({ IntelligenceClient: function (options: unknown) {
+vi.mock("../src/x402.js", () => ({ findMinerId: mocks.findMiner, IntelligenceClient: function (options: unknown) {
   mocks.client(options);
   return { buy: mocks.buy };
 } }));
@@ -46,6 +46,7 @@ beforeEach(() => {
   vi.stubEnv("GITHUB_EVENT_NAME", "");
   mocks.candidates.mockResolvedValue([{ package: "zod", targetVersion: "4.0.0" }]);
   mocks.open.mockResolvedValue({ directory: "/mock-ledger" });
+  mocks.findMiner.mockResolvedValue("5083");
   mocks.buy.mockResolvedValue({ answer: '{"findings":[]}' });
   mocks.purchase.mockImplementation(async ({ client, intent, query, onPurchase }) => {
     const purchase = await client.buy(intent, query);
@@ -366,12 +367,23 @@ it.each([false, true])("marks invalid answers unusable and stops if recording fa
   expect(mocks.purchase).toHaveBeenCalledTimes(writeFails ? 1 : 2);
 });
 
-it("passes the required miner 7314 through to payment and assessment", async () => {
+it("resolves the old miner id 7314 to our miner's current id and passes it to payment and assessment", async () => {
   vi.stubEnv("PREFERRED_MINER_ID", "7314");
   await run();
-  expect(mocks.client).toHaveBeenCalledWith(expect.objectContaining({ preferredMinerId: "7314" }));
-  expect(mocks.purchase).toHaveBeenCalledOnce();
-  expect(mocks.apply).toHaveBeenCalledOnce();
+  expect(mocks.findMiner).toHaveBeenCalledWith("https://devnode.test", "QUESTION_ANSWERING_GENERAL", "package-release-intel",
+    "https://telegraph-pr-miner-n30sk.vercel.app");
+  expect(mocks.client).toHaveBeenCalledWith(expect.objectContaining({ preferredMinerId: "5083" }));
+  expect(mocks.purchase).toHaveBeenCalledWith(expect.objectContaining({ migrationMinerId: "5083" }));
+  expect(mocks.apply).toHaveBeenCalledWith(expect.objectContaining({ migrationMinerId: "5083" }));
+});
+
+it("keeps another preferred miner as set, and warns when our miner is not listed", async () => {
+  vi.stubEnv("PREFERRED_MINER_ID", "6126");
+  mocks.findMiner.mockResolvedValue(null);
+  await run();
+  expect(mocks.client).toHaveBeenCalledWith(expect.objectContaining({ preferredMinerId: "6126" }));
+  expect(mocks.warning).toHaveBeenCalledWith(expect.stringContaining("package-release-intel) is not listed"));
+  expect(mocks.purchase).toHaveBeenCalledWith(expect.objectContaining({ migrationMinerId: null }));
 });
 
 it("records not_found as a successful report-only outcome", async () => {

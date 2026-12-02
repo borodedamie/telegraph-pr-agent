@@ -162,6 +162,19 @@ it("sends a Python dependency's PyPI question to miner 7314 and keeps its answer
   expect(f.rows().filter((row) => row.minerId).every((row) => row.minerId === "7314")).toBe(true);
 });
 
+it("sends our miner's question to its current id after a renumbering, and still to the old id 7314", async () => {
+  const f = fixture();
+  const buy = f.buy.getMockImplementation()!;
+  f.buy.mockImplementationOnce(async (intent, query, onAttempt) => {
+    if (typeof query !== "function") throw new Error("Expected miner-specific query");
+    expect(query("5083")).toBe("What changed in foo from 1.0.0 to 2.0.0?");
+    expect(query("7314")).toBe("What changed in foo from 1.0.0 to 2.0.0?");
+    expect(query("5028")).toBe(f.options.query);
+    return buy(intent, query, onAttempt);
+  });
+  await purchaseAssessment({ ...f.options, migrationMinerId: "5083" });
+});
+
 it("appends unusable quality once without changing payment evidence or buying again", async () => {
   const f = fixture();
   const purchase = await purchaseAssessment(f.options);

@@ -11,7 +11,15 @@ export class NotFoundAssessmentError extends Error {}
 /** The target version is reported to introduce a vulnerability: never published without manual review. */
 export class IntroducedVulnerabilityError extends Error {}
 
+/** Our package-release miner's id until Telegraph renumbered miners in Dec 2026 (it became 5083). Older ledger
+ * rows and every existing workflow's default PREFERRED_MINER_ID still say 7314, so it stays an alias for our miner. */
 export const MIGRATION_MINER_ID = "7314";
+/** How our miner is found after a renumbering: its registered slug and its URL. */
+export const MIGRATION_MINER_SLUG = "package-release-intel";
+export const MIGRATION_MINER_URL = "https://telegraph-pr-miner-n30sk.vercel.app";
+/** Whether an answer came from our miner: its current id from the node, or the old id on earlier rows. */
+export const isMigrationMiner = (minerId: string, currentId?: string | null): boolean =>
+  minerId === MIGRATION_MINER_ID || (!!currentId && minerId === currentId);
 export const migrationPrompt = (dependency: Dependency): string =>
   `What changed in ${dependency.ecosystem === "PyPI" ? "the PyPI package " : ""}${dependency.package} from ${dependency.currentVersion} to ${dependency.targetVersion}?`;
 
