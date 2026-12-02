@@ -3,7 +3,7 @@ import {
   IntroducedVulnerabilityError,
   migrationFindings,
   migrationPrompt,
-  MIGRATION_MINER_ID,
+  isMigrationAnswer,
   NotFoundAssessmentError,
 } from "./miner-assessment.js";
 import { answerQuestion } from "../../miner/src/answer.js";
@@ -179,13 +179,15 @@ export const applyAssessment = async (options: {
   onPublished?: (urls: string[]) => void;
   /** Awaited after each PR opens, so the ledger records it before the next one. */
   onProposal?: (url: string, finding: Finding) => Promise<void>;
+  /** Our package-release miner's current id on the node (it was 7314 until Telegraph renumbered miners). */
+  migrationMinerId?: string | null;
 }): Promise<string[]> => {
   let findings: Finding[];
   try {
     const errorReply = minerErrorReply(options.purchase.result ?? options.purchase.answer);
     if (errorReply) throw new InvalidAssessmentError(errorReply);
     const answer =
-      options.purchase.minerId === MIGRATION_MINER_ID
+      isMigrationAnswer(options.purchase, options.migrationMinerId)
         ? JSON.stringify({
             findings: migrationFindings(
               options.purchase.result ?? JSON.parse(options.purchase.answer),

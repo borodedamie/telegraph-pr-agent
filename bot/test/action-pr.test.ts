@@ -588,7 +588,7 @@ describe("one-invocation dependency updates", () => {
     const prepare = vi.spyOn(updateModule, "prepareUpdate").mockResolvedValue({ finding, files: [] });
     vi.spyOn(prModule, "createDependencyPr").mockResolvedValue("https://github.com/team/repo/pull/1");
     const input = { ...options(), dependencies: [{ ...dependency, targetVersion: finding.targetVersion }],
-      purchase: { ...options().purchase, minerId: "7314", answer: "Migration prose, not JSON", result: {
+      purchase: { ...options().purchase, minerId: "7314", minerName: "Package Release Intelligence", answer: "Migration prose, not JSON", result: {
         outcome: "found", request: { ecosystem: "npm", package: dependency.package,
           fromResolved: dependency.currentVersion, toResolved: finding.targetVersion },
         changes: [{ kind: "breaking", version: finding.targetVersion, evidenceType: "documented", change: "API changed",
@@ -599,6 +599,21 @@ describe("one-invocation dependency updates", () => {
     expect(await applyAssessment(input)).toEqual(["https://github.com/team/repo/pull/1"]);
     expect(prepare).toHaveBeenCalledWith(input.root, expect.objectContaining({ package: dependency.package,
       targetVersion: finding.targetVersion, reason: expect.stringContaining("security check: unavailable") }));
+  });
+
+  it("reads our miner's structured answer under its current id after a renumbering", async () => {
+    vi.spyOn(updateModule, "prepareUpdate").mockResolvedValue({ finding, files: [] });
+    vi.spyOn(prModule, "createDependencyPr").mockResolvedValue("https://github.com/team/repo/pull/1");
+    const input = { ...options(), migrationMinerId: "5083", dependencies: [{ ...dependency, targetVersion: finding.targetVersion }],
+      purchase: { ...options().purchase, minerId: "5083", answer: "Migration prose, not JSON", result: {
+        outcome: "found", request: { ecosystem: "npm", package: dependency.package,
+          fromResolved: dependency.currentVersion, toResolved: finding.targetVersion },
+        changes: [{ kind: "breaking", version: finding.targetVersion, evidenceType: "documented", change: "API changed",
+          excerpt: "Use the new API", migration: null, sourceId: "s1" }],
+        security: { status: "unavailable", advisories: [] }, coverage: { complete: false },
+        sources: [{ id: "s1", url: "https://example.org/releases" }],
+      } } };
+    expect(await applyAssessment(input)).toEqual(["https://github.com/team/repo/pull/1"]);
   });
 
   it("keeps receipt-less paid evidence from reaching update preparation or publication", async () => {

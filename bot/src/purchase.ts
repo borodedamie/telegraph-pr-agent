@@ -24,12 +24,11 @@ import {
   type ProposalRow,
 } from "./ledger.js";
 import {
-  AskFailedError,
   BudgetCapError,
   type IntelligenceClient,
   type Purchase,
 } from "./x402.js";
-import { migrationPrompt, MIGRATION_MINER_ID } from "./miner-assessment.js";
+import { isMigrationAnswer, isMigrationMiner, migrationPrompt } from "./miner-assessment.js";
 import type { Dependency } from "./scan.js";
 
 export type Ledger = {
@@ -144,6 +143,8 @@ export const purchaseAssessment = async (options: {
   onPurchase: (purchase: Purchase) => void;
   /** Off when absent. worstCaseUsdc is the most one call can settle (max-price-per-call-usdc). */
   monthlyBudget?: { capUsdc: number; worstCaseUsdc: number };
+  /** Our package-release miner's current id on the node (it was 7314 until Telegraph renumbered miners). */
+  migrationMinerId?: string | null;
 }): Promise<
   Purchase & {
     assessmentId: string;
@@ -195,7 +196,8 @@ export const purchaseAssessment = async (options: {
     throw new AttemptConflictError(legacyCheck.reason);
   // The legacy instruction prompt and the migration question are different billable requests.
   if (
-    legacy?.minerId === MIGRATION_MINER_ID &&
+    !!legacy &&
+    isMigrationAnswer(legacy, options.migrationMinerId) &&
     !legacy.result &&
     !legacy.answer.trim().startsWith("{")
   ) {
@@ -259,18 +261,10 @@ export const purchaseAssessment = async (options: {
   });
   const paid = await client.buy(
     intent,
+    // Miner 7314 answers npm and PyPI questions in its own format; other miners get the general prompt.
     (minerId) =>
-      minerId === MIGRATION_MINER_ID && dependency.ecosystem === "npm"
-        ? migrationPrompt(dependency)
-        : query,
+      isMigrationMiner(minerId, options.migrationMinerId) ? migrationPrompt(dependency) : query,
     async (event) => {
-      if (
-        event.state === "reserved" &&
-        event.minerId === MIGRATION_MINER_ID &&
-        dependency.ecosystem !== "npm"
-      ) {
-        throw new AskFailedError("Miner 7314 supports npm migrations only");
-      }
       await commitLedgerRow(
         ledger.directory,
         (fresh) => {

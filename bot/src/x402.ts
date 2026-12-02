@@ -84,9 +84,34 @@ export interface IntelligenceClientDeps {
 interface ApiMiner {
   id?: string | number;
   name?: string;
+  slug?: string;
+  base_url?: string;
   endpoints?: { path?: string; method?: string; description?: string }[];
   scores?: { intent_id?: string; rank?: number; score?: number }[];
 }
+
+/**
+ * A miner's current id on the node, found by its registered slug and URL (unpaid read). Ids are not stable:
+ * Telegraph renumbered every miner in Dec 2026. Null when no active miner for the intent has both.
+ */
+export const findMinerId = async (
+  nodeUrl: string,
+  intent: string,
+  slug: string,
+  baseUrl: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<string | null> => {
+  const res = await fetchImpl(
+    `${nodeUrl}/api/miners?intent=${encodeURIComponent(intent)}&status=active&limit=100`,
+  );
+  if (!res.ok) throw new AskFailedError(`${intent}: miner list HTTP ${res.status}`);
+  const body = (await res.json()) as ApiMiner[] | { miners?: ApiMiner[] };
+  const miners = Array.isArray(body) ? body : (body.miners ?? []);
+  const found = miners.find(
+    (miner) => miner.slug === slug && miner.base_url?.replace(/\/+$/, "") === baseUrl,
+  );
+  return found?.id === undefined ? null : String(found.id);
+};
 
 interface EngineAnswer {
   miner_id?: string | number;

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { purchaseAssessment, markAssessmentResult, recordProposal } from "../src/purchase.js";
 import { LEDGER_FILE, type AttemptRow } from "../src/ledger.js";
-import { AskFailedError, BudgetCapError, type OnAttempt, type Purchase } from "../src/x402.js";
+import { BudgetCapError, type OnAttempt, type Purchase } from "../src/x402.js";
 
 const directories: string[] = [];
 afterEach(() => { for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true }); });
@@ -146,19 +146,33 @@ it("reuses paid answers with missing evidence without paying twice", async () =>
   expect(f.payments()).toBe(1);
 });
 
-it("skips the npm-only miner for Python before reserving or paying, allowing fallback", async () => {
+it("sends a Python dependency's PyPI question to our miner and keeps its answer", async () => {
   const f = fixture();
-  const options = { ...f.options, dependency: { ...f.options.dependency, ecosystem: "PyPI" as const } };
+  const options = { ...f.options, migrationMinerId: "5083", dependency: { ...f.options.dependency, ecosystem: "PyPI" as const, package: "werkzeug",
+    source: "requirements.txt", declared: "==2.3.8", currentVersion: "2.3.8", targetVersion: "3.0.6" } };
+  f.buy.mockImplementationOnce(async (_intent, query, onAttempt) => {
+    if (typeof query !== "function") throw new Error("Expected miner-specific query");
+    expect(query("5083")).toBe("What changed in the PyPI package werkzeug from 2.3.8 to 3.0.6?");
+    expect(query("302")).toBe(f.options.query);
+    await onAttempt!({ state: "reserved", minerId: "5083" });
+    await onAttempt!({ state: "request_sent", minerId: "5083", quotedAmountUsdc: 0.02 });
+    return { ...f.purchase, minerId: "5083", receiptHash: "receipt-pypi" };
+  });
+  expect(await purchaseAssessment(options)).toMatchObject({ minerId: "5083", receiptHash: "receipt-pypi" });
+  expect(f.rows().filter((row) => row.minerId).every((row) => row.minerId === "5083")).toBe(true);
+});
+
+it("sends our miner's question only to its current id, not to 7314, which another miner may hold after a renumbering", async () => {
+  const f = fixture();
   const buy = f.buy.getMockImplementation()!;
   f.buy.mockImplementationOnce(async (intent, query, onAttempt) => {
-    await expect(onAttempt!({ state: "reserved", minerId: "7314" })).rejects.toBeInstanceOf(AskFailedError);
-    expect(readFileSync(f.path, "utf8")).toBe("");
-    expect(f.payments()).toBe(0);
+    if (typeof query !== "function") throw new Error("Expected miner-specific query");
+    expect(query("5083")).toBe("What changed in foo from 1.0.0 to 2.0.0?");
+    expect(query("7314")).toBe(f.options.query);
+    expect(query("5028")).toBe(f.options.query);
     return buy(intent, query, onAttempt);
   });
-  await purchaseAssessment(options);
-  expect(f.payments()).toBe(1);
-  expect(f.rows().every((row) => row.minerId === "302")).toBe(true);
+  await purchaseAssessment({ ...f.options, migrationMinerId: "5083" });
 });
 
 it("appends unusable quality once without changing payment evidence or buying again", async () => {
@@ -240,19 +254,19 @@ it("sends the miner-specific migration question and retains structured answers o
   f.buy.mockImplementationOnce(async (intent, query, onAttempt) => {
     expect(typeof query).toBe("function");
     if (typeof query !== "function") throw new Error("Expected miner-specific query");
-    expect(query("7314")).toBe("What changed in foo from 1.0.0 to 2.0.0?");
+    expect(query("5083")).toBe("What changed in foo from 1.0.0 to 2.0.0?");
     expect(query("302")).toBe(f.options.query);
     return { ...await buy(intent, query, onAttempt), result };
   });
-  expect(await purchaseAssessment(f.options)).toMatchObject({ result });
-  expect(await purchaseAssessment(f.options)).toMatchObject({ result });
+  expect(await purchaseAssessment({ ...f.options, migrationMinerId: "5083" })).toMatchObject({ result });
+  expect(await purchaseAssessment({ ...f.options, migrationMinerId: "5083" })).toMatchObject({ result });
   expect(f.payments()).toBe(1);
 });
 
 it("uses a distinct migration request after a settled legacy prose answer and reuses the new answer", async () => {
   const f = fixture();
   const originalBuy = f.buy.getMockImplementation()!;
-  f.buy.mockImplementationOnce(async (...args) => ({ ...await originalBuy(...args), minerId: "7314", answer: "Legacy prose" }));
+  f.buy.mockImplementationOnce(async (...args) => ({ ...await originalBuy(...args), minerId: "7314", minerName: "Package Release Intelligence", answer: "Legacy prose" }));
   const legacy = await purchaseAssessment(f.options);
   const migrated = await purchaseAssessment(f.options);
   expect(migrated.assessmentId).not.toBe(legacy.assessmentId);
@@ -263,7 +277,7 @@ it("uses a distinct migration request after a settled legacy prose answer and re
 it("halts migration when a legacy payment becomes uncertain during reservation", async () => {
   const f = fixture();
   const originalBuy = f.buy.getMockImplementation()!;
-  f.buy.mockImplementationOnce(async (...args) => ({ ...await originalBuy(...args), minerId: "7314", answer: "Legacy prose" }));
+  f.buy.mockImplementationOnce(async (...args) => ({ ...await originalBuy(...args), minerId: "7314", minerName: "Package Release Intelligence", answer: "Legacy prose" }));
   await purchaseAssessment(f.options);
   const originalGit = f.runGit.getMockImplementation()!;
   let checkouts = 0;

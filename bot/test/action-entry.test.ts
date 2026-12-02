@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   checkManager: vi.fn(), installable: vi.fn(), UpdatePreparationError: class extends Error {}, warning: vi.fn(), info: vi.fn(), NotFoundAssessmentError: class extends Error {}, fetchPr: vi.fn(), InvalidAssessmentError: class extends Error {}, unusable: vi.fn(), notice: vi.fn(), merge: vi.fn(), read: vi.fn(), visibility: vi.fn(), candidates: vi.fn(), open: vi.fn(), purchase: vi.fn(),
   buy: vi.fn(), client: vi.fn(), apply: vi.fn(), failed: vi.fn(), output: vi.fn(),
-  free: vi.fn(),
+  free: vi.fn(), findMiner: vi.fn(),
   inputs: {} as Record<string, string>, proposal: vi.fn(), reconcile: vi.fn(), checkReconciliation: vi.fn(),
 }));
 vi.mock("@actions/core", () => ({
@@ -24,7 +24,7 @@ vi.mock("../src/purchase.js", () => ({ openLedger: mocks.open, purchaseAssessmen
 vi.mock("../src/pull-request.js", () => ({ checkedOutBranch: () => "feature", assertPublicRepository: mocks.visibility }));
 vi.mock("../src/assessment.js", () => ({ NotFoundAssessmentError: mocks.NotFoundAssessmentError, InvalidAssessmentError: mocks.InvalidAssessmentError, assessmentPrompt: () => "assess dependencies", applyAssessment: mocks.apply, applyFreeUpgrade: mocks.free }));
 vi.mock("../src/reconcile.js", () => ({ checkReconciliation: mocks.checkReconciliation, reconcileAttempt: mocks.reconcile }));
-vi.mock("../src/x402.js", () => ({ IntelligenceClient: function (options: unknown) {
+vi.mock("../src/x402.js", () => ({ findMinerId: mocks.findMiner, IntelligenceClient: function (options: unknown) {
   mocks.client(options);
   return { buy: mocks.buy };
 } }));
@@ -46,6 +46,7 @@ beforeEach(() => {
   vi.stubEnv("GITHUB_EVENT_NAME", "");
   mocks.candidates.mockResolvedValue([{ package: "zod", targetVersion: "4.0.0" }]);
   mocks.open.mockResolvedValue({ directory: "/mock-ledger" });
+  mocks.findMiner.mockResolvedValue("5083");
   mocks.buy.mockResolvedValue({ answer: '{"findings":[]}' });
   mocks.purchase.mockImplementation(async ({ client, intent, query, onPurchase }) => {
     const purchase = await client.buy(intent, query);
@@ -277,6 +278,17 @@ it("stops buying when a payment fails but still reports the earlier PR failure",
   expect(mocks.failed).toHaveBeenCalledWith(expect.stringContaining("react: QUESTION_ANSWERING_GENERAL: no ranked miner answered — 7314: HTTP 402"));
 });
 
+it("skips a PyPI upgrade whose version form our miner does not answer, without paying", async () => {
+  vi.stubEnv("PREFERRED_MINER_ID", "7314");
+  mocks.candidates.mockResolvedValue([{ ecosystem: "PyPI", package: "pytz", currentVersion: "2024.1.post1", targetVersion: "2026.6" },
+    { package: "good" }]);
+  await run();
+  expect(mocks.purchase).toHaveBeenCalledOnce();
+  expect(mocks.purchase.mock.calls[0][0].dependency.package).toBe("good");
+  expect(mocks.warning).toHaveBeenCalledWith(expect.stringContaining("pytz: 2024.1.post1 → 2026.6 uses a PyPI version form"));
+  expect(mocks.failed).not.toHaveBeenCalled();
+});
+
 it("skips an upgrade the package manager refuses before paying for it, without failing the run", async () => {
   mocks.candidates.mockResolvedValue([{ package: "react-dom", targetVersion: "19.3.1" }, { package: "good" }]);
   mocks.installable.mockImplementationOnce(async () => {
@@ -356,12 +368,40 @@ it.each([false, true])("marks invalid answers unusable and stops if recording fa
   expect(mocks.purchase).toHaveBeenCalledTimes(writeFails ? 1 : 2);
 });
 
-it("passes the required miner 7314 through to payment and assessment", async () => {
+it("resolves the old miner id 7314 to our miner's current id and passes it to payment and assessment", async () => {
   vi.stubEnv("PREFERRED_MINER_ID", "7314");
   await run();
-  expect(mocks.client).toHaveBeenCalledWith(expect.objectContaining({ preferredMinerId: "7314" }));
+  expect(mocks.findMiner).toHaveBeenCalledWith("https://devnode.test", "QUESTION_ANSWERING_GENERAL", "package-release-intel",
+    "https://telegraph-pr-miner-n30sk.vercel.app");
+  expect(mocks.client).toHaveBeenCalledWith(expect.objectContaining({ preferredMinerId: "5083" }));
+  expect(mocks.purchase).toHaveBeenCalledWith(expect.objectContaining({ migrationMinerId: "5083" }));
+  expect(mocks.apply).toHaveBeenCalledWith(expect.objectContaining({ migrationMinerId: "5083" }));
+});
+
+it("buys an unusual PyPI version form from ranked miners when our miner is not asked first", async () => {
+  mocks.findMiner.mockResolvedValue(null);
+  mocks.candidates.mockResolvedValue([{ ecosystem: "PyPI", package: "pytz", currentVersion: "2024.1.post1", targetVersion: "2026.6" }]);
+  await run();
   expect(mocks.purchase).toHaveBeenCalledOnce();
-  expect(mocks.apply).toHaveBeenCalledOnce();
+});
+
+it("warns and buys from ranked miners when the miner list cannot be read, instead of failing the run", async () => {
+  vi.stubEnv("PREFERRED_MINER_ID", "7314");
+  mocks.findMiner.mockRejectedValue(new Error("QUESTION_ANSWERING_GENERAL: miner list HTTP 503"));
+  await run();
+  expect(mocks.warning).toHaveBeenCalledWith(expect.stringContaining("Could not look up Package Release Intelligence (QUESTION_ANSWERING_GENERAL: miner list HTTP 503)"));
+  expect(mocks.client).toHaveBeenCalledWith(expect.objectContaining({ preferredMinerId: "7314" }));
+  expect(mocks.purchase).toHaveBeenCalledWith(expect.objectContaining({ migrationMinerId: null }));
+  expect(mocks.failed).not.toHaveBeenCalled();
+});
+
+it("keeps another preferred miner as set, and warns when our miner is not listed", async () => {
+  vi.stubEnv("PREFERRED_MINER_ID", "6126");
+  mocks.findMiner.mockResolvedValue(null);
+  await run();
+  expect(mocks.client).toHaveBeenCalledWith(expect.objectContaining({ preferredMinerId: "6126" }));
+  expect(mocks.warning).toHaveBeenCalledWith(expect.stringContaining("package-release-intel) is not listed"));
+  expect(mocks.purchase).toHaveBeenCalledWith(expect.objectContaining({ migrationMinerId: null }));
 });
 
 it("records not_found as a successful report-only outcome", async () => {

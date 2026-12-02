@@ -14,7 +14,7 @@ import {
 } from "./purchase.js";
 import { execFileSync } from "node:child_process";
 import { scanRepository } from "./scan.js";
-import { IntelligenceClient } from "./x402.js";
+import { findMinerId, IntelligenceClient } from "./x402.js";
 import {
   applyAssessment,
   applyFreeUpgrade,
@@ -29,6 +29,12 @@ import {
   type ReconcileOutcome,
 } from "./reconcile.js";
 import { checkPackageManager, checkUpgradeInstallable, UpdatePreparationError } from "./updates.js";
+import {
+  MIGRATION_MINER_ID,
+  MIGRATION_MINER_SLUG,
+  MIGRATION_MINER_URL,
+  pypiVersionSupported,
+} from "./miner-assessment.js";
 
 const INTENT_ID = "QUESTION_ANSWERING_GENERAL";
 
@@ -302,12 +308,29 @@ const run = async (): Promise<void> => {
       }
       const provenance = readModelProvenance(process.env, cutoff);
       ledger ??= await openLedger(repository, token);
+      // Telegraph renumbered every miner in Dec 2026 (our 7314 became 5083), so our miner is looked up by slug
+      // and URL on each run; 7314, the default in every existing workflow, means "our miner" whatever its id now.
+      let migrationMinerId: string | null = null;
+      try {
+        migrationMinerId = await findMinerId(nodeUrl, INTENT_ID, MIGRATION_MINER_SLUG, MIGRATION_MINER_URL);
+        if (!migrationMinerId)
+          core.warning(
+            `Package Release Intelligence (${MIGRATION_MINER_SLUG}) is not listed as an active ${INTENT_ID} miner; buying from ranked miners instead`,
+          );
+      } catch (error) {
+        core.warning(
+          `Could not look up Package Release Intelligence (${error instanceof Error ? error.message : String(error)}); buying from ranked miners instead`,
+        );
+      }
+      const preferredForRun =
+        preferredMinerId === MIGRATION_MINER_ID && migrationMinerId ? migrationMinerId : preferredMinerId;
+      const asksOurMinerFirst = migrationMinerId !== null && preferredForRun === migrationMinerId;
       const client = new IntelligenceClient({
         nodeUrl,
         evmPrivateKey: privateKey as `0x${string}`,
         chainId,
         usdcAddress,
-        preferredMinerId,
+        preferredMinerId: preferredForRun,
         maxPricePerCallUsdc: maxPrice,
         budgetCapUsdc: budget,
       });
@@ -317,6 +340,17 @@ const run = async (): Promise<void> => {
         } catch (error) {
           core.warning(
             `${dependency.package}: ${error instanceof Error ? error.message : String(error)}; skipped, no purchase made`,
+          );
+          continue;
+        }
+        // Our miner orders only a subset of PyPI versions (FR-003): outside it nothing is bought from it.
+        if (
+          asksOurMinerFirst &&
+          dependency.ecosystem === "PyPI" &&
+          ![dependency.currentVersion, dependency.targetVersion!].every(pypiVersionSupported)
+        ) {
+          core.warning(
+            `${dependency.package}: ${dependency.currentVersion} → ${dependency.targetVersion} uses a PyPI version form our miner does not answer (epochs, post, dev and local releases, four or more release parts); skipped, no purchase made`,
           );
           continue;
         }
@@ -335,6 +369,7 @@ const run = async (): Promise<void> => {
         try {
           purchase = await purchaseAssessment({
             ledger,
+            migrationMinerId,
             repository,
             baseSha,
             dependency,
@@ -378,6 +413,7 @@ const run = async (): Promise<void> => {
         try {
           await applyAssessment({
             root: scan.root,
+            migrationMinerId,
             repository,
             baseBranch,
             baseSha,

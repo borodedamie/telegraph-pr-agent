@@ -3,6 +3,7 @@ import {
   AskFailedError,
   type AttemptEvent,
   BudgetCapError,
+  findMinerId,
   IntelligenceClient,
   PaymentUnknownError,
   PriceGuardError,
@@ -584,5 +585,32 @@ describe("IntelligenceClient.buy via Telegraph escrow", () => {
     const { client } = makeClient({ fetchImpl: fetchImpl as unknown as typeof fetch });
     await expect(client.buy("QUESTION_ANSWERING", "x")).rejects.toBeInstanceOf(PriceGuardError);
     expect(paid).not.toHaveBeenCalled();
+  });
+});
+
+describe("findMinerId", () => {
+  const list = (miners: unknown[]) => vi.fn(async (_input: RequestInfo | URL) => new Response(JSON.stringify(miners), { status: 200 }));
+  const ours = { id: 5083, slug: "package-release-intel", base_url: "https://telegraph-pr-miner-n30sk.vercel.app/" };
+
+  it("finds our miner's current id by slug and URL after a renumbering", async () => {
+    const fetchImpl = list([{ id: 5028, slug: "zk-source-excerpt" }, ours]);
+    expect(await findMinerId("https://node.test", "QUESTION_ANSWERING_GENERAL", "package-release-intel",
+      "https://telegraph-pr-miner-n30sk.vercel.app", fetchImpl as unknown as typeof fetch)).toBe("5083");
+    expect(String(fetchImpl.mock.calls[0][0])).toBe(
+      "https://node.test/api/miners?intent=QUESTION_ANSWERING_GENERAL&status=active&limit=100");
+  });
+
+  it("ignores a miner with our slug at another URL, and returns null when ours is not listed", async () => {
+    const impostor = list([{ ...ours, base_url: "https://example.org" }]);
+    expect(await findMinerId("https://node.test", "QA", "package-release-intel", "https://telegraph-pr-miner-n30sk.vercel.app",
+      impostor as unknown as typeof fetch)).toBeNull();
+    expect(await findMinerId("https://node.test", "QA", "package-release-intel", "https://telegraph-pr-miner-n30sk.vercel.app",
+      list([]) as unknown as typeof fetch)).toBeNull();
+  });
+
+  it("fails without paying when the miner list cannot be read", async () => {
+    const down = vi.fn(async () => new Response("", { status: 503 }));
+    await expect(findMinerId("https://node.test", "QA", "package-release-intel", "https://telegraph-pr-miner-n30sk.vercel.app",
+      down as unknown as typeof fetch)).rejects.toBeInstanceOf(AskFailedError);
   });
 });
