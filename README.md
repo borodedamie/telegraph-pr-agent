@@ -21,7 +21,7 @@ recorded with its receipt, and the dashboard shows the spend and the **cost per 
 > **Testnet prototype.** Payments are Ethereum Sepolia test USDC, which is not revenue. Most
 > purchases come from the team's own installations, and the miner bought from (7314) is also the
 > team's, so those are related-party tests. In team repositories 2 paid bot PRs have been merged
-> (cost per merged PR 0.90 USDC, n=2). Four developers outside the team ran the bot on their own
+> (cost per merged PR 0.96 USDC, n=2). Four developers outside the team ran the bot on their own
 > repositories and merged 32 of its paid PRs. Three of them (`linda-ochem/temp`, `shadrxcc/porncrit-fe`,
 > `officialpaul/code-generator`) used team testnet wallets, so those 41 purchases are team-funded,
 > related-party spend, not outside demand. Two paid from their own wallets: one 0.01 USDC answer on
@@ -37,7 +37,7 @@ recorded with its receipt, and the dashboard shows the spend and the **cost per 
 | Stage | What happens | State |
 | --- | --- | --- |
 | Scan | On a push that changes dependency files, or a manual run, read installed versions from the lockfile (npm, pnpm, Yarn, Bun) or exact Python pins, and find newer stable releases on npm/PyPI | works |
-| Learn | For each release after `MODEL_CUTOFF`, buy one `QUESTION_ANSWERING_GENERAL` answer, from miner 7314 first, then ranked miners | works with per-call `exact` payment (live, 8 and 11 Nov 2026) and with escrow payment, needed since 20 Nov 2026 (live from the Action since 20 Nov 2026; 143 of the 158 event-window purchases) |
+| Learn | For each release after `MODEL_CUTOFF`, buy one `QUESTION_ANSWERING_GENERAL` answer, from miner 7314 first, then ranked miners | works with per-call `exact` payment (live, 8 and 11 Nov 2026) and with escrow payment, needed since 20 Nov 2026 (live from the Action since 20 Nov 2026; 156 of the 171 event-window purchases) |
 | Report | Open one PR per package and target version (never duplicated), listing what changed and where the repository uses it. Releases on or before the cutoff get a free PR with links, no purchase | works |
 | Account | Record every attempt, purchase, PR proposal, merge and close on the repository's `ledger` branch; the dashboard computes cost per merged PR | works; 34 paid PRs merged: 2 in team repos (21 Nov), 32 by three outside developers (22, 27 and 28 Nov) |
 | Fix | After a maintainer adds `telegraph:fix`, generate the migration patch and run the repository's tests in a job without secrets | not built: the gate failed on 22–23 Nov (the only code-writing miner gave one failing patch, then two outages; [SPEC §2.9](docs/SPEC.md)). PRs offer the call-site report instead |
@@ -227,8 +227,8 @@ deprecations and security fixes between your version and the target, breaking ch
 first, each with its migration step and a quote from the release notes. Below it, **Where
 this repository uses what changed** links every line (pinned to the scanned commit) where a
 tracked source file that imports the package uses a name quoted in a breaking change or
-deprecation. It is a text search, not a type check; tested offline, not yet run on a live
-repository.
+deprecation. It is a text search, not a type check. Live since 26 Nov 2026 (for example
+`borodedamie/csr-roadmap` #1, and 10 of the PRs merged in `shadrxcc/lifelineai`).
 
 Newer releases on or before your cutoff are within your model's knowledge, so nothing is
 bought for them: the bot still opens a free PR for each (up to 5 per run, `max-free-prs`;
@@ -243,7 +243,7 @@ changed**, like a paid PR. The bot reads the release notes itself with our miner
 (`miner/src`), run inside the Action with no model, no wallet and only the run's
 `GITHUB_TOKEN` for GitHub's API. Rules alone catch less than the paid answer, which adds a model
 pass: notes the rules can't parse are skipped, and the PR then keeps just the links. PyPI free
-PRs keep just the links. Tested offline against recorded zod release data; not yet run live.
+PRs keep just the links. Live since 21 Nov 2026 (for example `codexempire/web-crawler` #2 and `codexempire/crypto-giant` #2).
 
 **7. See the spend.** `https://telegraph-pr-agent.vercel.app/?repo=OWNER/REPO` reads your
 repository's `ledger` branch: every purchase with its receipt and signal (and its transaction for per-call `exact` payments; escrow purchases settle per Telegraph epoch and have no transaction of their own), and
@@ -280,14 +280,14 @@ To be filled in as each item exists; nothing below is claimed yet.
 | Tested commit and public repository | this repository; CI (`test.yml`) runs the offline tests and checks the Action bundle on every push and PR, so any commit on `main` has a test run in the Actions tab |
 | Public dashboard URL | https://telegraph-pr-agent.vercel.app: all known installations, team and outside totals split (`?repo=owner/name` for one repository) |
 | Testnet and token in use | from the live 402 challenge; Ethereum Sepolia test USDC as of 2 Nov 2026 |
-| One command for a new realistic input | planned: the Action on a public fixture repository ([TEAM.md](docs/TEAM.md)) |
-| No-post-cutoff, no-spend case | planned on the fixture repository; offline test: no purchase or PR when no dependency is past the cutoff |
+| One command for a new realistic input | done: fork [`borodedamie/telegraph-fix-fixture`](https://github.com/borodedamie/telegraph-fix-fixture), add the wallet secret, then **Actions → Telegraph dependency updates → Run workflow** ([tutorial](docs/TUTORIAL.md) A1 and D1). Live on the fixture on 23 Nov 2026: one purchase for `zod` 3 → 4.6.7 and its PR #2. Outside developers have since run the same steps on their own repositories (evidence index) |
+| No-post-cutoff, no-spend case | done live on [`borodedamie/grpc-tutorial`](https://github.com/borodedamie/grpc-tutorial) on 17 Nov 2026: a run with nothing new past the cutoff made no payment attempt (its ledger has no attempt or purchase rows that day) and opened 3 free PRs (#5–#7) for releases before the cutoff. Offline test: no purchase or PR when no dependency is past the cutoff |
 | Failing typecheck, no push case | not applicable: the `telegraph:fix` stage was not built. The gate's own check shows a failing patch being rejected ([run 1](docs/telegraph/codegen-gate-2026-11-22/README.md)) |
 | Event-period receipts, signal links, transactions, ledger export | Across all installations: see the [evidence index](#evidence-index-every-repository-running-the-bot) below. For this repository alone, the dashboard's **Download evidence CSV** plus the raw `ledger.jsonl`. As of 19 Nov 2026: 4 purchases (0.06 USDC): two CLI test buys from third-party miners (3 and 4 Nov, answers not useful) and two Action assessments from the team's own miner 7314 (8 and 11 Nov, `our_choice`, self-purchases, not independent adoption) |
 | 2–5 minute demo | [demo.mp4](docs/demo.mp4) |
 | Five-question commercial summary | [below](#commercial-summary) |
-| Public updates (at least three, separate dates) | four, on four dates. Three on X by a team member ([@Ovah_LK](https://x.com/ovah_lk)), on three dates: [14 Nov 2026](https://x.com/ovah_lk/status/2121465858749087985), a thread on how the bot works and its honest testnet status (3 purchases, 0.04 test USDC, no merged PR yet); [22 Nov](https://x.com/ovah_lk/status/2124484670817509655), the bot at work on `borodedamie/code-generator`; [24 Nov](https://x.com/ovah_lk/status/2125103825899978957). The fourth is the tutorial on dev.to by @borodedamie, [26 Nov 2026](https://dev.to/borodedamie/a-github-bot-that-buys-what-your-ai-coding-assistant-doesnt-know-about-your-dependencies-3jd7) |
-| Technical tutorial and independent reproduction evidence | tutorial: [docs/TUTORIAL.md](docs/TUTORIAL.md) (wallet, escrow deposit, install, first run), published on dev.to on 26 Nov 2026 as [A GitHub bot that buys what your AI coding assistant doesn't know about your dependencies](https://dev.to/borodedamie/a-github-bot-that-buys-what-your-ai-coding-assistant-doesnt-know-about-your-dependencies-3jd7), with a terminal route and a browser route (MetaMask and Remix) tested end to end that day. Independent reproduction: partial. On 25 Nov 2026 an outside developer installed the Action on their own fork ([`telegraph-pr-agent-plm-tests/shuttle-gate-pr-tests`](https://github.com/telegraph-pr-agent-plm-tests/shuttle-gate-pr-tests)), funded their own escrow and made one paid purchase; the answer was unusable, so no PR was opened ([footnote ⁵](#evidence-index-every-repository-running-the-bot)) |
+| Public updates (at least three, separate dates) | five, on five dates, plus a Discord post. Three on X by a team member ([@Ovah_LK](https://x.com/ovah_lk)), on three dates: [14 Nov 2026](https://x.com/ovah_lk/status/2121465858749087985), a thread on how the bot works and its honest testnet status (3 purchases, 0.04 test USDC, no merged PR yet); [22 Nov](https://x.com/ovah_lk/status/2124484670817509655), the bot at work on `borodedamie/code-generator`; [24 Nov](https://x.com/ovah_lk/status/2125103825899978957). The fourth is the tutorial on dev.to by @borodedamie, [26 Nov 2026](https://dev.to/borodedamie/a-github-bot-that-buys-what-your-ai-coding-assistant-doesnt-know-about-your-dependencies-3jd7). The fifth is a [LinkedIn post](https://www.linkedin.com/feed/update/urn:li:share:7532000023237181440) by a team member on 27 Nov 2026, linking the tutorial. The tutorial was also shared in the project thread on the [Telegraph Discord](https://discord.com/channels/1438396125609463881/1571023578001055754) |
+| Technical tutorial and independent reproduction evidence | tutorial: [docs/TUTORIAL.md](docs/TUTORIAL.md) (wallet, escrow deposit, install, first run), published on dev.to on 26 Nov 2026 as [A GitHub bot that buys what your AI coding assistant doesn't know about your dependencies](https://dev.to/borodedamie/a-github-bot-that-buys-what-your-ai-coding-assistant-doesnt-know-about-your-dependencies-3jd7), with a terminal route and a browser route (MetaMask and Remix) tested end to end that day. Independent reproduction: done. On 27–28 Nov 2026 an outside developer funded their own wallet and escrow, installed the Action on their own repository ([`shadrxcc/lifelineai`](https://github.com/shadrxcc/lifelineai)), ran it themselves and merged 12 of its paid PRs ([footnote ⁷](#evidence-index-every-repository-running-the-bot)). Earlier, on 25 Nov 2026, another outside developer did the same on their fork ([`telegraph-pr-agent-plm-tests/shuttle-gate-pr-tests`](https://github.com/telegraph-pr-agent-plm-tests/shuttle-gate-pr-tests)) up to one paid purchase, whose answer was unusable ([footnote ⁵](#evidence-index-every-repository-running-the-bot)) |
 
 ### Commercial summary
 
@@ -309,20 +309,20 @@ PR without any purchase.
 **What works today, with proof of Telegraph use, spending, and latency?**
 A GitHub Action that pays Telegraph miners with x402 on Ethereum Sepolia (testnet) and records
 every stage on a public ledger branch in the installer's repo. In the event window, as of 28 Nov
-2026 14:36 UTC (the [evidence index](#evidence-index-every-repository-running-the-bot) below): 158
-purchases, 3.03 USDC, across 16 repos, and 34 paid PRs merged into default branches. In the team's
+2026 14:36 UTC, plus one team repository added on 30 Nov (the [evidence index](#evidence-index-every-repository-running-the-bot) below): 171
+purchases, 3.16 USDC, across 17 repos, and 34 paid PRs merged into default branches. In the team's
 repos 2 were merged (`lemind/onewallet-radar` #12 and `borodedamie/code-generator` #1, 21 Nov), so
-cost per merged PR is 0.90 USDC (1.79 USDC ÷ 2). Outside developers merged the other 32 (19 on
+cost per merged PR is 0.96 USDC (1.92 USDC ÷ 2). Outside developers merged the other 32 (19 on
 22 Nov, 1 on 27 Nov, 12 on 28 Nov): 0.04 USDC per merged PR (1.24 USDC ÷ 32). The 12 merged on 28 Nov
 were paid from the developer's own wallet (0.42 USDC ÷ 12 = 0.035 USDC each); the rest from team wallets. Each
 purchase links its receipt and Telegraph signal, plus its on-chain transaction for per-call
-payments; see the live dashboard and evidence CSV. Answer time is about 5.5 s median (156
-answers, 95th percentile 19.5 s) from recording the paid request to recording the answer, ledger
+payments; see the live dashboard and evidence CSV. Answer time is about 6.4 s median (169
+answers, 95th percentile 19.6 s) from recording the paid request to recording the answer, ledger
 writes included; the miner's own measured time is 2.1 s median, 9.8 s 95th percentile, for new
 questions. Spend controls are in place: a per-call price cap, a monthly budget, and payments that
-can't be made twice after a crash. Eleven of the 16 repos are the team's own. The other five belong to
+can't be made twice after a crash. Twelve of the 17 repos are the team's own. The other five belong to
 four developers with no connection to the team. Three repos used team testnet wallets (0.81 USDC);
-two were paid from the developers' own wallets (0.43 USDC). 145 of the 158
+two were paid from the developers' own wallets (0.43 USDC). 145 of the 171
 answers came from our own miner 7314, so this is testing, not proven independent demand.
 
 **Why would someone use or pay for it, and what remains before production?**
@@ -334,7 +334,7 @@ visible per PR, with budget caps. Before production:
   on 22–23 Nov (the only code-writing miner gave one failing patch, then two outages), so PRs
   offer the call-site report instead;
 - support for monorepos and workspaces;
-- routing to the best-ranked miner by default, rather than our own;
+- routing to the best-ranked miner by default, rather than our own. Today no other ranked miner is built for package-release questions (the rest describe news, data, research or general questions; the general ones, 302 and 4433, are untested). Every answer bought from a ranked fallback miner so far was unusable, most recently 13 from 7310082 for a Python project on 30 Nov (footnote ⁹), so the Action asks our miner 7314 first and falls back to ranked miners ([check of 28 Nov](docs/telegraph/ranked-miners-2026-11-28.md)). The `telegraph:fix` stage is deferred until after the hackathon for the same reason: CodeWire is still the only code-writing miner;
 - independent buyers: two developers have paid from their own wallets so far (22 purchases,
   0.43 USDC), and one of them merged 12 of the resulting PRs on 28 Nov. Those answers still came
   from the team's own miner 7314, so on the seller side it is still related-party.
@@ -349,7 +349,7 @@ the Action is `borodedamie/telegraph-pr-agent@v1`. Results appear at
 
 ### Evidence index: every repository running the bot
 
-Each installation keeps its own public ledger on its `ledger` branch, so evidence is spread across repositories. This index lists every installation we know of. Each repository is labelled **team** (owned by a team member, so related-party) or **outside**, and totals are split by that label. Figures cover the event window (1 Nov – 1 Dec 2026), as of 28 Nov 2026 14:36 UTC. Each purchase's receipt, Telegraph signal and, for per-call `exact` payments, on-chain transaction are linked from that repository's dashboard and its **Download evidence CSV**.
+Each installation keeps its own public ledger on its `ledger` branch, so evidence is spread across repositories. This index lists every installation we know of. Each repository is labelled **team** (owned by a team member, so related-party) or **outside**, and totals are split by that label. Figures cover the event window (1 Nov – 1 Dec 2026), as of 28 Nov 2026 14:36 UTC, plus `borodedamie/content-place-api` (30 Nov). Each purchase's receipt, Telegraph signal and, for per-call `exact` payments, on-chain transaction are linked from that repository's dashboard and its **Download evidence CSV**.
 
 | Repository | Owner | Evidence | Purchases (spend) | Paid PRs: merged / closed / open | Free PRs (merged) | Cost per merged PR |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -364,12 +364,13 @@ Each installation keeps its own public ledger on its `ledger` branch, so evidenc
 | [`codexempire/web-crawler`](https://github.com/codexempire/web-crawler) | team | [dashboard](https://telegraph-pr-agent.vercel.app/?repo=codexempire/web-crawler) · [ledger](https://raw.githubusercontent.com/codexempire/web-crawler/ledger/ledger.jsonl) | 30 (0.57 USDC) | 0 / 0 / 7 | 11 (0) | N/A |
 | [`codexempire/crypto-giant`](https://github.com/codexempire/crypto-giant) | team | [dashboard](https://telegraph-pr-agent.vercel.app/?repo=codexempire/crypto-giant) · [ledger](https://raw.githubusercontent.com/codexempire/crypto-giant/ledger/ledger.jsonl) | 23 (0.43 USDC) | 0 / 0 / 11 | 5 (0) | N/A |
 | [`borodedamie/csr-roadmap`](https://github.com/borodedamie/csr-roadmap) | team | [dashboard](https://telegraph-pr-agent.vercel.app/?repo=borodedamie/csr-roadmap) · [ledger](https://raw.githubusercontent.com/borodedamie/csr-roadmap/ledger/ledger.jsonl) | 1 (0.02 USDC)⁶ | 0 / 0 / 1 | 0 | N/A |
+| [`borodedamie/content-place-api`](https://github.com/borodedamie/content-place-api) | team | [dashboard](https://telegraph-pr-agent.vercel.app/?repo=borodedamie/content-place-api) · [ledger](https://raw.githubusercontent.com/borodedamie/content-place-api/ledger/ledger.jsonl) | 13 (0.13 USDC)⁹ | 0 / 0 / 0 | 5 (0) | N/A |
 | [`linda-ochem/temp`](https://github.com/linda-ochem/temp) | outside | [dashboard](https://telegraph-pr-agent.vercel.app/?repo=linda-ochem/temp) · [ledger](https://raw.githubusercontent.com/linda-ochem/temp/ledger/ledger.jsonl) | 15 (0.30 USDC)² | 6 / 0 / 0 | 0 | 0.05 USDC (n=6) |
 | [`shadrxcc/porncrit-fe`](https://github.com/shadrxcc/porncrit-fe) | outside | [dashboard](https://telegraph-pr-agent.vercel.app/?repo=shadrxcc/porncrit-fe) · [ledger](https://raw.githubusercontent.com/shadrxcc/porncrit-fe/ledger/ledger.jsonl) | 22 (0.44 USDC)³ | 13 / 0 / 0 | 5 (5) | 0.03 USDC (n=13) |
 | [`telegraph-pr-agent-plm-tests/shuttle-gate-pr-tests`](https://github.com/telegraph-pr-agent-plm-tests/shuttle-gate-pr-tests) | outside | [dashboard](https://telegraph-pr-agent.vercel.app/?repo=telegraph-pr-agent-plm-tests/shuttle-gate-pr-tests) · [ledger](https://raw.githubusercontent.com/telegraph-pr-agent-plm-tests/shuttle-gate-pr-tests/ledger/ledger.jsonl) | 1 (0.01 USDC)⁵ | 0 / 0 / 0 | 0 | N/A |
 | [`shadrxcc/lifelineai`](https://github.com/shadrxcc/lifelineai) | outside | [dashboard](https://telegraph-pr-agent.vercel.app/?repo=shadrxcc/lifelineai) · [ledger](https://raw.githubusercontent.com/shadrxcc/lifelineai/ledger/ledger.jsonl) | 21 (0.42 USDC)⁷ | 12 / 3 / 0 | 1 (1) | 0.04 USDC (n=12) |
 | [`officialpaul/code-generator`](https://github.com/officialpaul/code-generator) | outside | [dashboard](https://telegraph-pr-agent.vercel.app/?repo=officialpaul/code-generator) · [ledger](https://raw.githubusercontent.com/officialpaul/code-generator/ledger/ledger.jsonl) | 4 (0.07 USDC)⁸ | 1 / 0 / 2 | 0 | 0.07 USDC (n=1) |
-| **Team total** | | | **95 (1.79 USDC)** | **2 / 9 / 40** | **23 (2)** | **0.90 USDC (n=2)** |
+| **Team total** | | | **108 (1.92 USDC)** | **2 / 9 / 40** | **28 (2)** | **0.96 USDC (n=2)** |
 | **Outside total** | | | **63 (1.24 USDC: 0.81 team-funded⁴, 0.43 own⁵ ⁷)** | **32 / 3 / 2** | **6 (6)** | **0.04 USDC (n=32)⁴** |
 
 ¹ grpc-tutorial's PR #3 merged into `test/readable-changes`, a test branch, not the default branch. Its merge row was written before merge accounting checked the branch, so it carries no base reference. It is counted as closed, not merged, and never enters cost per merged PR.
@@ -387,6 +388,8 @@ Each installation keeps its own public ledger on its `ledger` branch, so evidenc
 ⁷ `shadrxcc/lifelineai` belongs to the same outside developer as `shadrxcc/porncrit-fe`, returning on a second repository on 27–28 Nov 2026, this time with their own wallet: [`0xBBA53fdCA54a53f76c6dEC06CB882600Bb8c32AE`](https://sepolia.etherscan.io/address/0xBBA53fdCA54a53f76c6dEC06CB882600Bb8c32AE), funded from a public Sepolia faucet, which minted its own test USDC and deposited 0.80 USDC into Telegraph escrow in several top-ups; Telegraph's ledger shows 0.42 USDC charged, and Telegraph's signal records show that wallet as the payer of the purchases. All 21 answers came from miner 7314 (`our_choice`, so related-party on the seller side); 4 were "not found". **27 Nov:** a run bought 10 answers and pushed branches, but GitHub refused to open the PRs, most likely because "Allow GitHub Actions to create and approve pull requests" was off; the 11th payment was then refused for lack of balance, and that error hid the PR refusal from the log (fixed in #84). **28 Nov:** the developer re-ran it themselves (every run and merge is by `shadrxcc`); it reused the earlier answers, bought 11 more, and opened PRs. They merged 12 paid PRs and 1 free PR into the default branch `main` between 10:33 and 12:24 UTC and closed 3. They then committed a fix of their own (PR #15, "restore build after automated dependency merges", `package.json` and lockfile), so some merged upgrades needed manual follow-up. Merged here means merged, not verified to build.
 
 ⁸ `officialpaul/code-generator` is a fork of `borodedamie/code-generator` by a developer with no connection to the team. They had no Telegraph wallet, so a team member gave them the key of the team test wallet `0xA013…1713` (footnote ⁶); Telegraph's signal records show that payer. One run on 27 Nov 2026 (11:54 UTC) bought 4 answers: 3 from miner 7314 and 1 from ranked miner 780019 (unusable), and opened 3 PRs; the owner merged PR #1 (`express` 4.22.3 → 5.3.0) into the default branch `main` at 12:08 UTC.
+
+⁹ `borodedamie/content-place-api` is a team Python project (Flask, `requirements.txt` pins), run on 30 Nov 2026 (15:25–15:33 UTC). Miner 7314 answers only npm packages, so every Python purchase went to the ranked fallback miner 7310082 (ZK Structured Source QA): 13 answers at 0.01 USDC each. None was usable: 7 did not contain the change list the bot needs, and 6 were the miner's error reply "model unavailable (timeout)", all charged. The bot opened no paid PR; 5 releases before the cutoff got free PRs with links only. Answers marked unusable are not bought again on later runs. This is why the README says Python answers come from other miners, which may answer badly.
 
 **PyPI test purchases (not in the totals above).** On 1 Dec 2026 a team wallet bought two PyPI answers from miner 7314 through Telegraph (escrow, epoch 94, 0.02 USDC each), for the versions pinned in `borodedamie/content-place-api`. They were made with a script (`miner/bench/buy-pypi.mts`), not by the Action, so they have no ledger row:
 
