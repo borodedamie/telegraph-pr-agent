@@ -45,6 +45,8 @@ Addendum, 30 Nov 2026: a live run on the team's Python project `borodedamie/cont
 
 CodeWire is still the only miner that writes code. It is the one the fix-stage gate bought from on 22–23 Nov 2026 (one patch that failed typecheck, then two "model unavailable" replies; [run 1](codegen-gate-2026-11-22/README.md), [run 2](codegen-gate-2026-11-23/README.md)).
 
+Addendum, 2 Dec 2026: Telegraph has since renumbered every miner, so the ids above are out of date. Ours, `package-release-intel`, is now 5083 (was 7314); 7314 no longer exists. Read live with `GET /api/miners?intent=QUESTION_ANSWERING_GENERAL&status=active`.
+
 ## Result
 
 Nothing has changed since the team's earlier decisions: the Action keeps asking miner 7314 first and falls back to ranked miners, and the `telegraph:fix` stage stays deferred until after the hackathon ([ADR 0002](../adr/0002-fix-stage-ranked-routing.md)). A paid probe of the general QA miners 302 and 4433 with one package-release question each (about 0.02 USDC each) would settle whether either returns a usable change list; it has not been run.

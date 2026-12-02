@@ -14,12 +14,12 @@ recorded with its receipt, and the dashboard shows the spend and the **cost per 
 > **Works with:** a single JavaScript/TypeScript project (npm, pnpm, Yarn or Bun lockfile in its
 > root) whose dependencies all come from the npm registry. **Not yet:** monorepos (workspaces),
 > projects with any `github:`, URL or `file:` dependency (the bot then skips every package), private
-> repositories, other languages. Python is limited to exact `==` pins in `requirements*.txt`, and
-> its answers come from other miners. New here? Follow the [tutorial](docs/TUTORIAL.md), which
+> repositories, other languages. Python is limited to exact `==` pins in `requirements*.txt`; since 2 Dec 2026 (#88)
+> its answers come from our miner too. New here? Follow the [tutorial](docs/TUTORIAL.md), which
 > starts from a test project known to work.
 
 > **Testnet prototype.** Payments are Ethereum Sepolia test USDC, which is not revenue. Most
-> purchases come from the team's own installations, and the miner bought from (7314) is also the
+> purchases come from the team's own installations, and the miner bought from (5083, formerly 7314) is also the
 > team's, so those are related-party tests. In team repositories 2 paid bot PRs have been merged
 > (cost per merged PR 0.96 USDC, n=2). Four developers outside the team ran the bot on their own
 > repositories and merged 32 of its paid PRs. Three of them (`linda-ochem/temp`, `shadrxcc/porncrit-fe`,
@@ -37,7 +37,7 @@ recorded with its receipt, and the dashboard shows the spend and the **cost per 
 | Stage | What happens | State |
 | --- | --- | --- |
 | Scan | On a push that changes dependency files, or a manual run, read installed versions from the lockfile (npm, pnpm, Yarn, Bun) or exact Python pins, and find newer stable releases on npm/PyPI | works |
-| Learn | For each release after `MODEL_CUTOFF`, buy one `QUESTION_ANSWERING_GENERAL` answer, from miner 7314 first, then ranked miners | works with per-call `exact` payment (live, 8 and 11 Nov 2026) and with escrow payment, needed since 20 Nov 2026 (live from the Action since 20 Nov 2026; 156 of the 171 event-window purchases) |
+| Learn | For each release after `MODEL_CUTOFF`, buy one `QUESTION_ANSWERING_GENERAL` answer, from our miner first (5083, formerly 7314), then ranked miners | works with per-call `exact` payment (live, 8 and 11 Nov 2026) and with escrow payment, needed since 20 Nov 2026 (live from the Action since 20 Nov 2026; 156 of the 171 event-window purchases) |
 | Report | Open one PR per package and target version (never duplicated), listing what changed and where the repository uses it. Releases on or before the cutoff get a free PR with links, no purchase | works |
 | Account | Record every attempt, purchase, PR proposal, merge and close on the repository's `ledger` branch; the dashboard computes cost per merged PR | works; 34 paid PRs merged: 2 in team repos (21 Nov), 32 by three outside developers (22, 27 and 28 Nov) |
 | Fix | After a maintainer adds `telegraph:fix`, generate the migration patch and run the repository's tests in a job without secrets | not built: the gate failed on 22–23 Nov (the only code-writing miner gave one failing patch, then two outages; [SPEC §2.9](docs/SPEC.md)). PRs offer the call-site report instead |
@@ -124,7 +124,7 @@ training cutoff: only dependency releases published after it are bought.
 | `MODEL_CUTOFF_STATUS` | yes | `provider-documented` or `team-assumed` |
 | `MODEL_PROVIDER` | no | your coding model's provider, e.g. `anthropic`; never `telegraph` |
 | `MODEL_ID` | no | the exact coding model your team uses; never a miner id. Set both or neither; with neither, the cutoff must be `team-assumed` |
-| `PREFERRED_MINER_ID` | no | miner tried first; defaults to `7314` |
+| `PREFERRED_MINER_ID` | no | miner tried first; defaults to `7314`, which means our miner under its current id (5083 since Telegraph renumbered miners in Dec 2026) |
 | `MERGE_BRANCHES` | no | branches besides the default whose merges count, e.g. `release/*` |
 | `MONTHLY_BUDGET_USDC` | no | cap across all runs in a calendar month (UTC), e.g. `1` |
 
@@ -268,7 +268,7 @@ Status is a snapshot, not a promise.
 | Last live purchase with a transaction (this repository) | 11 Nov 2026, from the Action: 0.02 USDC to the team's own miner 7314 (`our_choice`) for `@renovatebot/pep440` 4.2.4 → 6.0.0 ([tx](https://sepolia.etherscan.io/tx/0xa3c9d78b8183f499959a2c4ed138c7e358ffdefb0a97527d6c32ffef1955e954)). The answer was marked useful and opened draft PR #27, closed without merging to test merge accounting |
 | Last live contract check (no payment) | 14 Nov 2026, unsigned and unpaid catalogue and quote check: [preflight snapshot](docs/telegraph/four-package-tests-preflight-2026-11-14.json) |
 | Purchases in other installations | see each repository's dashboard in the [evidence index](#evidence-index-every-repository-running-the-bot) |
-| Package-release miner | Miner 7314 (`package-release-intel`, `QUESTION_ANSWERING_GENERAL`, 0.02 USDC), at `https://telegraph-pr-miner-n30sk.vercel.app`, registered since 6 Nov 2026. Engine routing sends this kind of question to another intent (`WEB_SEARCH_GENERAL`), so buyers ask it by id. Answers what changed in an npm package between two versions, each change with a verbatim quote and its source. Benchmark: 82.6% of reviewed breaking changes with an LLM judge (67.1% by word matching), every quote checked. Details: [miner/README.md](miner/README.md) |
+| Package-release miner | Miner 5083, formerly 7314 (`package-release-intel`, `QUESTION_ANSWERING_GENERAL`, 0.02 USDC), at `https://telegraph-pr-miner-n30sk.vercel.app`, registered since 6 Nov 2026. Engine routing sends this kind of question to another intent (`WEB_SEARCH_GENERAL`), so buyers ask it by id. Answers what changed in an npm package between two versions, each change with a verbatim quote and its source. Benchmark: 82.6% of reviewed breaking changes with an LLM judge (67.1% by word matching), every quote checked. Details: [miner/README.md](miner/README.md) |
 | Not done yet | the `telegraph:fix` stage (not built: the gate failed, [SPEC §2.9](docs/SPEC.md)) |
 
 ## For reviewers and the hackathon submission
@@ -389,7 +389,7 @@ Each installation keeps its own public ledger on its `ledger` branch, so evidenc
 
 ⁸ `officialpaul/code-generator` is a fork of `borodedamie/code-generator` by a developer with no connection to the team. They had no Telegraph wallet, so a team member gave them the key of the team test wallet `0xA013…1713` (footnote ⁶); Telegraph's signal records show that payer. One run on 27 Nov 2026 (11:54 UTC) bought 4 answers: 3 from miner 7314 and 1 from ranked miner 780019 (unusable), and opened 3 PRs; the owner merged PR #1 (`express` 4.22.3 → 5.3.0) into the default branch `main` at 12:08 UTC.
 
-⁹ `borodedamie/content-place-api` is a team Python project (Flask, `requirements.txt` pins), run on 30 Nov 2026 (15:25–15:33 UTC). Miner 7314 answers only npm packages, so every Python purchase went to the ranked fallback miner 7310082 (ZK Structured Source QA): 13 answers at 0.01 USDC each. None was usable: 7 did not contain the change list the bot needs, and 6 were the miner's error reply "model unavailable (timeout)", all charged. The bot opened no paid PR; 5 releases before the cutoff got free PRs with links only. Answers marked unusable are not bought again on later runs. This is why the README says Python answers come from other miners, which may answer badly.
+⁹ `borodedamie/content-place-api` is a team Python project (Flask, `requirements.txt` pins), run on 30 Nov 2026 (15:25–15:33 UTC). Miner 7314 then answered only npm packages, so every Python purchase went to the ranked fallback miner 7310082 (ZK Structured Source QA): 13 answers at 0.01 USDC each. None was usable: 7 did not contain the change list the bot needs, and 6 were the miner's error reply "model unavailable (timeout)", all charged. The bot opened no paid PR; 5 releases before the cutoff got free PRs with links only. Answers marked unusable are not bought again on later runs. Python dependencies have gone to our miner since #88 (see "Since 2 Dec 2026" below).
 
 **PyPI test purchases (not in the totals above).** On 1 Dec 2026 a team wallet bought two PyPI answers from miner 7314 through Telegraph (escrow, epoch 94, 0.02 USDC each), for the versions pinned in `borodedamie/content-place-api`. They were made with a script (`miner/bench/buy-pypi.mts`), not by the Action, so they have no ledger row:
 
@@ -399,6 +399,13 @@ Each installation keeps its own public ledger on its `ledger` branch, so evidenc
 | Werkzeug 2.3.6 → 3.1.9 | found: 3 breaking, 1 deprecation, 8 security fixes; coverage partial (1 of 19 releases) | `0x0c3cf4ba87cc218cca6d8776f8cb4c380f94ed0ae23ed70a669e7ed00752bc35` | `0x827391da4f6e89a37e91c8fbd21d86f9c9921351482edddebb81b4b1084848b6` |
 
 An earlier attempt of the same script broke on a local proxy error mid-reply; it may have been charged a further 0.02 USDC without a receipt.
+
+**Since 2 Dec 2026 (not in the totals above, which end on 1 Dec).**
+
+- **Telegraph renumbered every miner.** Ours, `package-release-intel`, went from id 7314 to **5083**, and 7314 no longer exists. Until the fix, every run skipped our miner and paid ranked fallbacks. From #88 the Action finds our miner by slug and URL on each run and treats `7314` (the default in every workflow file) as "our miner", so installations need no change.
+- **Python dependencies now go to our miner** (#88, using the PyPI support added to the miner in #87). Live check on `borodedamie/telegraph-fix-fixture`, Python-only test branch `test/pypi-7314`, team wallet:
+  - Before the fix (14:51 UTC): two questions went to fallback miner 5028 at 0.01 USDC each, both unusable.
+  - After it (15:06 UTC): both went to our miner 5083 at 0.02 USDC each, both useful. They opened [#3](https://github.com/borodedamie/telegraph-fix-fixture/pull/3) (`werkzeug` 2.3.6 → 3.1.9: 3 breaking changes, 1 deprecation, 8 security fixes) and [#4](https://github.com/borodedamie/telegraph-fix-fixture/pull/4) (`urllib3` 1.26.20 → 2.8.0: 50 breaking changes).
 
 How the list is kept: every hour until 1 Dec, the **Find installs of the Action** workflow (`.github/workflows/find-installs.yml`) runs `scripts/find-installs.mjs`. Its main source is a GitHub PR search for the bot's branch prefix `fix/telegraph-dependency-`, which finds every repository where the bot has opened a PR, usually within minutes; code search and the repository's dependents page are extra sources. It publishes the list as `installs.json` on this repository's `ledger` branch. The dashboard's default view lists a repository found that way under "Found automatically, not verified", with a link to its own view, and leaves it out of every total: anyone can create a branch with that prefix and a ledger with made-up rows. It joins the totals and this index only after a team member checks it and adds it to the known list (`KNOWN_INSTALLS` in `web/src/accounting.js`). Each new repository, team or outside, is also reported on the issue "Installs of the Action". An installation whose runs never reached a PR can still be missing; it can open an issue to be added.
 

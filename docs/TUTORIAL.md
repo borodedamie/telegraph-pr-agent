@@ -19,7 +19,7 @@ Testnet only: you use free test tokens, never real money.
 > **Python is limited:** only exact `==` pins in `requirements*.txt` are read (not ranges,
 > `uv.lock` or `poetry.lock`; workaround:
 > `uv export --no-hashes --format requirements-txt -o requirements.txt`), and Python answers come
-> from other Telegraph miners, which may answer badly.
+> from our miner too, since 2 Dec 2026.
 >
 > **Not sure? Start with our test project**, which is known to work (A1).
 >
@@ -33,7 +33,7 @@ Testnet only: you use free test tokens, never real money.
 other programs and pay per answer.
 
 - **Miners** are the sellers: web services that each answer one kind of question. Our team runs
-  miner **7314**, which answers "what changed in npm package X between version A and B", with a
+  miner **5083** (formerly 7314), which answers "what changed in npm or Python (PyPI) package X between version A and B", with a
   quote and a source link for every change.
 - **Buyers** are programs like our bot. They send a question to Telegraph, pay for it, and get the
   answer with a receipt.
@@ -55,12 +55,12 @@ migrate, a quote and a link for each, and the lines in your code that are affect
 **How it runs.** No server, nothing to install on your machine except one command-line tool for
 the test wallet (or, if you'd rather not use a terminal, a browser wallet extension). You add two files to a GitHub repository; GitHub runs them on its own machines
 (this is called GitHub Actions). The bot buys each answer on **Telegraph**, a marketplace for
-machine answers; the answers come from Telegraph miner **7314**, Package Release Intel, which our
+machine answers; the answers come from Telegraph miner **5083** (formerly 7314), Package Release Intel, which our
 team runs and hosts ([its page](https://telegraph-pr-miner-n30sk.vercel.app),
 [usage guide](../miner/USAGE.md)).
 
 ```
-your repository ──▶ GitHub runs the bot ──▶ bot pays 0.02 test USDC to Telegraph ──▶ miner 7314
+your repository ──▶ GitHub runs the bot ──▶ bot pays 0.02 test USDC to Telegraph ──▶ miner 5083
                                        ◀── answer + receipt ─────────────────────────────┘
                     bot opens a pull request in your repository
 ```
@@ -69,7 +69,7 @@ your repository ──▶ GitHub runs the bot ──▶ bot pays 0.02 test USDC 
 web page showing what was bought and what it cost.
 
 > Entry in the Telegraph Hackathon Season II (a prize competition). The team runs both the bot and
-> miner 7314, so the team's own purchases are tests, not demand.
+> miner 5083, so the team's own purchases are tests, not demand.
 
 ---
 
@@ -531,11 +531,12 @@ what one merged upgrade really cost.
 - An upgrade already proposed is not proposed again.
 - Limits: 0.10 USDC per answer and 2 USDC per run by default, plus an optional monthly budget. A
   payment interrupted halfway can't be paid twice.
-- What's charged: every answer miner 7314 gives, including "not found" (no usable release notes)
+- What's charged: every answer our miner (5083, formerly 7314) gives, including "not found" (no usable release notes)
   and "unclear question". Only "temporarily unavailable", when a source it needs is down, is free.
   An answer is bought once and reused on later runs.
-- Python packages are answered by other ranked miners, not 7314; their answers are charged too,
-  even when the bot rejects one as unusable.
+- Python packages pinned with `==` in `requirements*.txt` are answered by our miner too (since 2 Dec 2026).
+  If it is unavailable, the bot falls back to ranked miners, whose answers are charged even when the
+  bot rejects one as unusable.
 - A human merges. The bot never merges, and it uses no AI of its own: everything it knows, it buys.
 
 ## What we learned building on Telegraph
@@ -543,9 +544,9 @@ what one merged upgrade really cost.
 - **Escrow is fast.** In our 5 Nov tests a paid call took a median 2.0 s with escrow, against
   13.3 s with one on-chain payment per call.
 - **Ask a specialised miner by id.** Engine routing classified package questions as web search and
-  sent them to another intent, so the Action asks miner 7314 first and falls back to ranked miners.
+  sent them to another intent, so the Action asks our miner first and falls back to ranked miners.
 - **A cached answer is still charged.** Retries must be different requests.
-- **Miner answers are untrusted input.** Miner 7314 checks that every quote is an exact substring
+- **Miner answers are untrusted input.** Our miner checks that every quote is an exact substring
   of the source it fetched, and never takes versions, dates or links from a model.
 
 ## Feedback
