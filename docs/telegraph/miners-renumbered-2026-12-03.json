@@ -1,0 +1,106 @@
+{
+  "captured_at": "2026-12-02T16:40:27Z",
+  "node": "https://devnode.telegraphprotocol.com",
+  "requests": [
+    "GET /api/miners",
+    "GET /api/miners?intent=QUESTION_ANSWERING_GENERAL&status=active&limit=100"
+  ],
+  "our_miner": {
+    "id": "5083",
+    "slug": "package-release-intel",
+    "name": "Package Release Intelligence",
+    "base_url": "https://telegraph-pr-miner-n30sk.vercel.app",
+    "activation_status": "active",
+    "registered_at": "2026-11-17T07:25:16Z",
+    "min_price_usdc": 20000,
+    "wallet_address": "0x74f2840c8a564f791f50ad76c38ef078258588dc",
+    "yaml_url": "https://raw.githubusercontent.com/lemind/telegraph-pr-agent/497498e04b610f272a5af01e9fe3a109783c2e2e/miner/specs/001-package-release-miner/contracts/telegraph-miner.yaml",
+    "supported_intents": [
+      "QUESTION_ANSWERING_GENERAL"
+    ],
+    "qa_score": {
+      "intent_id": "QUESTION_ANSWERING_GENERAL",
+      "epoch_id": 102,
+      "rank": 12,
+      "score": 0.0014,
+      "scored_at": "2026-12-02T14:36:22.190801Z"
+    }
+  },
+  "our_miner_in_active_qa_list": true,
+  "id_7314_exists": false,
+  "miners_listed": 2252,
+  "id_range": [
+    58,
+    6319
+  ],
+  "active_qa_miners": [
+    {
+      "id": "6121",
+      "slug": "txlens"
+    },
+    {
+      "id": "6255",
+      "slug": "a1-preflight"
+    },
+    {
+      "id": "6204",
+      "slug": "chainsight-oracle"
+    },
+    {
+      "id": "6126",
+      "slug": "livecert"
+    },
+    {
+      "id": "5083",
+      "slug": "package-release-intel"
+    },
+    {
+      "id": "5028",
+      "slug": "zk-qa-source"
+    },
+    {
+      "id": "5105",
+      "slug": "zk-qa-claims"
+    },
+    {
+      "id": "3730",
+      "slug": "qa-hn-best"
+    },
+    {
+      "id": "3726",
+      "slug": "qa-bbc"
+    },
+    {
+      "id": "3733",
+      "slug": "qa-openalex"
+    },
+    {
+      "id": "5039",
+      "slug": "zk-qa-proof"
+    },
+    {
+      "id": "3728",
+      "slug": "qa-crossref"
+    },
+    {
+      "id": "3729",
+      "slug": "qa-hn-ask"
+    },
+    {
+      "id": "3731",
+      "slug": "qa-hn-item"
+    },
+    {
+      "id": "3732",
+      "slug": "qa-imf"
+    },
+    {
+      "id": "3734",
+      "slug": "qa-wb"
+    },
+    {
+      "id": "4998",
+      "slug": "textwire-question-answering"
+    }
+  ]
+}
