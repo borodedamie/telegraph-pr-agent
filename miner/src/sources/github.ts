@@ -8,7 +8,7 @@ import type { Packument } from "../resolve.js";
 import { normalizeText } from "../text.js";
 import { Timeout, TooLarge, Upstream } from "../safeFetch.js";
 import { fetchDocument, isCut, type Retrieval, type SourceDocument } from "./fetch.js";
-import { matchRelease, splitChangelog } from "./match.js";
+import { matchPypiRelease, matchRelease, splitChangelog, splitPypiChangelog } from "./match.js";
 import { editSource, htmlToText, siteGuideLink, siteHostOf } from "./site.js";
 
 export interface RepoIdentity {
@@ -110,6 +110,8 @@ export async function retrieveReleaseNotes(
   const material: Material = { consulted: [], sections: [] };
   const headers = githubHeaders(env);
   const monorepo = repo.directory !== null;
+  // PyPI projects get their own tag forms, changelog names and headings (002 FR-006); npm's are untouched.
+  const pypi = packument.ecosystem === "PyPI";
   const wanted = new Set(tracker.missing());
   // Releases whose notes only point to a changelog or guide: still wanted, so the next steps read that material.
   const pointers: string[] = [];
@@ -133,14 +135,22 @@ export async function retrieveReleaseNotes(
     if (document === null) break;
     const releases = z.array(ReducedRelease).parse(JSON.parse(document.text));
     for (const release of releases) {
-      const version = matchRelease(release.tag, release.body, packument.name, monorepo);
+      const version = pypi
+        ? matchPypiRelease(release.tag, release.body, packument.name, monorepo)
+        : matchRelease(release.tag, release.body, packument.name, monorepo);
       if (version === null || !wanted.has(version) || release.body.trim() === "") continue;
       if (pointerLink(release.body) !== null) pointers.push(version);
       else {
         wanted.delete(version);
         tracker.covered(version);
       }
-      material.tagTemplate ??= release.tag.replace(version, "{v}");
+      if (!pypi) material.tagTemplate ??= release.tag.replace(version, "{v}");
+      else {
+        // PyPI tags use PyPI's spelling (`3.1`, not `3.1.0`); a tag that does not contain it gives no template,
+        // so tag comparisons never reuse one fixed tag for every release.
+        const spelled = packument.spelling?.[version] ?? version;
+        if (release.tag.includes(spelled)) material.tagTemplate ??= release.tag.replace(spelled, "{v}");
+      }
       material.consulted.push({
         type: "release",
         url: release.url,
@@ -165,7 +175,7 @@ export async function retrieveReleaseNotes(
   const readFromChangelog = (version: string) => wanted.has(version) || version === alsoRead;
   if (wanted.size > 0 || alsoRead !== null) {
     const directories = repo.directory ? [`${repo.directory}/`, ""] : [""];
-    const paths = directories.map((dir) => CHANGELOG_NAMES.map((name) => dir + name));
+    const paths = directories.map((dir) => (pypi ? PYPI_CHANGELOG_NAMES : CHANGELOG_NAMES).map((name) => dir + name));
     directory: for (const names of paths) for (const path of names) {
       if (wanted.size === 0 && alsoRead === null) break directory;
       const url = `https://raw.githubusercontent.com/${repo.owner}/${repo.repo}/HEAD/${path}`;
@@ -185,7 +195,7 @@ export async function retrieveReleaseNotes(
       }
       if (document === null) continue;
       // A prerelease section of a wanted release (express's 5.0.0-alpha.1 … 5.0.0-beta.3) shipped in that release.
-      const sections = splitChangelog(document.text, packument.name)
+      const sections = (pypi ? splitPypiChangelog(document.text) : splitChangelog(document.text, packument.name))
         .map((section) => (readFromChangelog(section.version) ? section : { ...section, version: releaseOf(section.version) }))
         .filter((section) => readFromChangelog(section.version));
       if (sections.length === 0) continue directory;
@@ -257,6 +267,11 @@ function optionalFailure(err: unknown, retrieval: Retrieval): "too_large" | "dow
 }
 
 const CHANGELOG_NAMES = ["CHANGELOG.md", "History.md", "HISTORY.md", "CHANGES.md"];
+// PyPI projects (002 FR-006): first match wins, files are never combined.
+export const PYPI_CHANGELOG_NAMES = [
+  "CHANGES.rst", "CHANGELOG.rst", "HISTORY.rst", "NEWS.rst", "CHANGES.md", "CHANGELOG.md", "HISTORY.md", "CHANGES.txt",
+  "docs/changes.rst", "docs/changelog.rst", "docs/history.rst",
+];
 
 /** The release a prerelease ships in (5.0.0-beta.3 → 5.0.0); a release is its own. */
 function releaseOf(version: string): string {

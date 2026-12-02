@@ -93,6 +93,8 @@ interface HostRule {
 // A Map, not an object: inherited names like "constructor" must not match a rule.
 const HOST_RULES = new Map<string, HostRule>([
   ["registry.npmjs.org", { methods: ["GET"], path: /^\/.+/, maxBytes: 64 * MB }],
+  // PyPI project JSON only (002 T019); same cap as the npm registry.
+  ["pypi.org", { methods: ["GET"], path: /^\/pypi\/[^/]+\/json$/, maxBytes: 64 * MB }],
   ["api.github.com", {
     methods: ["GET"],
     // A renamed or transferred repo redirects to /repositories/<id>/...

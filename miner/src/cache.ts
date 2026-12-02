@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { Redis } from "@upstash/redis";
 import { z } from "zod";
 import type { Answer, NormalizedRequest } from "./types.js";
+import { canonicalName as canonicalPypiName } from "./pep440.js";
 import { PROCESSING_VERSION } from "./version.js";
 
 export interface Store {
@@ -188,7 +189,20 @@ export async function getSnapshot(store: Store, snapshotKey: string): Promise<st
 // --- Answer cache ---
 
 export function answerKey(request: NormalizedRequest, contentHashes: string[], processingVersion: string): string {
-  const identity = canonicalJson({ request, hashes: [...contentHashes].sort(), processingVersion });
+  // A PyPI question can be asked in many forms (`werkzeug>=3.0,<3.1`, `werkzeug@~3.0.6`, a lockfile line) that
+  // resolve to the same upgrade; they share one answer and one model pass (002 US5). The asked versions are
+  // restated on a hit (render.restateRequest). npm keys are unchanged (FR-010).
+  const keyed =
+    request.ecosystem === "PyPI"
+      ? {
+          ecosystem: "PyPI",
+          package: canonicalPypiName(request.package),
+          fromResolved: request.fromResolved,
+          toResolved: request.toResolved,
+          fromAssumedLine: request.fromAssumed && request.fromRequested === null,
+        }
+      : request;
+  const identity = canonicalJson({ request: keyed, hashes: [...contentHashes].sort(), processingVersion });
   return `answer:${sha256Hex(identity)}`;
 }
 
@@ -211,9 +225,17 @@ export function isCacheable(answer: Answer): boolean {
 /** How long a repeat skips retrieval: an edited source or a new advisory reaches the answer at most this late. */
 export const REPEAT_POINTER_TTL_SEC = 3_600;
 
-/** Keyed by the question as parsed, before any upstream request, so a repeat needs no retrieval to find its answer. */
-export function repeatKey(parsed: { package: string; fromRequested: string | null; toRequested: string }, processingVersion: string): string {
-  const identity = canonicalJson({ package: parsed.package, fromRequested: parsed.fromRequested, toRequested: parsed.toRequested, processingVersion });
+/**
+ * Keyed by the question as parsed, before any upstream request, so a repeat needs no retrieval to find its answer.
+ * PyPI keys include the ecosystem (`requests` on npm and on PyPI are different packages); npm keys are unchanged
+ * from before PyPI support (002 research R6), so no cached npm answer is lost.
+ */
+export function repeatKey(
+  parsed: { ecosystem?: "npm" | "PyPI"; package: string; fromRequested: string | null; toRequested: string },
+  processingVersion: string
+): string {
+  const ecosystem = parsed.ecosystem === "PyPI" ? { ecosystem: "PyPI" } : {};
+  const identity = canonicalJson({ ...ecosystem, package: parsed.package, fromRequested: parsed.fromRequested, toRequested: parsed.toRequested, processingVersion });
   return `repeat:${sha256Hex(identity)}`;
 }
 

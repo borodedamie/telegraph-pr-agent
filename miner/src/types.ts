@@ -14,7 +14,7 @@ const isoTimestamp = z.string().datetime({ offset: true });
 const sha256Hex = z.string().regex(/^[0-9a-f]{64}$/);
 
 export const NormalizedRequest = z.object({
-  ecosystem: z.literal("npm"),
+  ecosystem: z.enum(["npm", "PyPI"]),
   package: z.string().min(1),
   fromRequested: z.string().nullable(),
   toRequested: z.string().nullable(),
@@ -130,6 +130,12 @@ export const Coverage = z.object({
       reason: z.enum(["no_material", "unmatched", "budget", "upstream_unavailable", "truncated"]),
     })
   ),
+  /**
+   * PyPI only (002 FR-003, research R1): published versions the miner cannot order, as PyPI spells them, that are
+   * inside the range or cannot be ruled out. Absent when empty, so npm answers are unchanged. Any entry makes
+   * coverage partial.
+   */
+  unordered: z.array(z.object({ version: z.string(), placement: z.enum(["inside", "maybe"]) })).optional(),
 });
 export type Coverage = z.infer<typeof Coverage>;
 

@@ -3,7 +3,7 @@ import type { Answer, ChangeItem, Coverage, Outcome, Security } from "./types.js
 
 export type OutcomeState =
   | { stage: "parse"; kind: "needs_clarification" | "out_of_scope" }
-  | { stage: "resolve"; kind: "unknown_package" | "needs_clarification" | "version_missing" }
+  | { stage: "resolve"; kind: "unknown_package" | "needs_clarification" | "version_missing" | "unsupported_version" }
   | { stage: "upstream_unavailable" }
   /** `materialRead`: some release text was read, even if a release was later uncovered because the model could not fit it. */
   | { stage: "retrieved"; coverage: Coverage; optionalSourceFailed: boolean; materialRead: boolean };
@@ -13,7 +13,7 @@ export function selectOutcome(state: OutcomeState): Outcome {
     case "parse":
       return state.kind;
     case "resolve":
-      if (state.kind === "unknown_package") return "out_of_scope";
+      if (state.kind === "unknown_package" || state.kind === "unsupported_version") return "out_of_scope";
       if (state.kind === "version_missing") return "not_found";
       return "needs_clarification";
     case "upstream_unavailable":

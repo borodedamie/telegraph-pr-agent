@@ -66,7 +66,8 @@ describe("US1: zod 3.23.8 → 4.0.0", () => {
     expect(keyLine).toMatch(/^Key changes: .+; and \d+ more below\.$/);
     const firstBreaking = answer.changes.find((c) => c.kind === "breaking")!.change.replace(/\.$/, "");
     expect(keyLine).toContain(firstBreaking.slice(0, 40));
-  });
+    // About 5 s in the full parallel suite (81 releases), at vitest's 5 s default; alone it takes about 1 s.
+  }, 15_000);
 
   it("shows a model step the source does not state as not documented", async () => {
     const model = stubModel();

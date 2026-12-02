@@ -62,3 +62,25 @@ describe("isAffected", () => {
     expect(isAffected(advisory, "4.0.0")).toBe("no");
   });
 });
+
+describe("isAffected for PyPI records (002 T027, research R8), versions already mapped by reduceOsv", () => {
+  const ecosystem = (...events: Record<string, string>[]) => ({ type: "ECOSYSTEM", events });
+
+  it("reads an advisory that gives only a version list", () => {
+    const listOnly = { affectedVersions: ["1.0.0", "2.0.0"], ranges: [] };
+    expect(isAffected(listOnly, "2.0.0")).toBe("yes");
+    expect(isAffected(listOnly, "3.0.0")).toBe("no");
+  });
+
+  it("counts a version affected when either the list or a range says so", () => {
+    const both = { affectedVersions: ["1.0.0"], ranges: [ecosystem({ introduced: "2.0.0" }, { fixed: "2.1.0" })] };
+    expect(isAffected(both, "1.0.0")).toBe("yes");
+    expect(isAffected(both, "2.0.5")).toBe("yes");
+    expect(isAffected(both, "3.0.0")).toBe("no");
+  });
+
+  it("answers unknown when a range event could not be mapped and the list does not settle it", () => {
+    const unmappable = { affectedVersions: [], ranges: [ecosystem({ introduced: "0" }, { fixed: "2.0.5.post1" })] };
+    expect(isAffected(unmappable, "2.0.0")).toBe("unknown");
+  });
+});

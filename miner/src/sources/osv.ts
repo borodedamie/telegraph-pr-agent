@@ -1,6 +1,7 @@
 // OSV advisories for both ends of an upgrade (research R6, FR-016): one query for A and one for B.
 import { z } from "zod";
 import { canonicalJson } from "../cache.js";
+import { canonicalName, toSemver } from "../pep440.js";
 import { Timeout, TooLarge, Upstream } from "../safeFetch.js";
 import { BudgetExhausted, fetchDocument, type Retrieval, type SourceDocument } from "./fetch.js";
 
@@ -62,11 +63,20 @@ export type ReducedVuln = z.infer<typeof ReducedVuln>;
 
 const ReducedPage = z.object({ vulns: z.array(ReducedVuln), nextPageToken: z.string().nullable() });
 
+export type OsvEcosystem = "npm" | "PyPI";
+
+// PyPI (002 research R8): list entries and range events are mapped to the pipeline's semver form, so affected.ts
+// compares them unchanged. A list entry outside the supported subset can never equal a supported version and is
+// dropped; an event outside it is kept as written, which affected.ts reads as unknown.
+const pypiEvent = (version: string | undefined) => (version === undefined || version === "0" ? version : toSemver(version) ?? version);
+
 /** Keeps the fields the affected check and the answer use, sorted, so an unchanged record hashes the same. */
-export function reduceOsv(body: string, packageName: string): string {
+export function reduceOsv(body: string, packageName: string, ecosystem: OsvEcosystem = "npm"): string {
   const response = OsvResponse.parse(JSON.parse(body));
+  const pypi = ecosystem === "PyPI";
+  const ours = (name: string | undefined) => (pypi ? name !== undefined && canonicalName(name) === canonicalName(packageName) : name === packageName);
   const vulns = response.vulns.map((vuln): ReducedVuln => {
-    const entries = vuln.affected.filter((a) => a.package?.ecosystem === "npm" && a.package?.name === packageName);
+    const entries = vuln.affected.filter((a) => a.package?.ecosystem === ecosystem && ours(a.package?.name));
     const severity = vuln.database_specific?.severity;
     return {
       id: vuln.id,
@@ -75,11 +85,17 @@ export function reduceOsv(body: string, packageName: string): string {
       modified: vuln.modified ?? null,
       severity: vuln.severity,
       databaseSeverity: typeof severity === "string" ? severity : null,
-      versions: entries.flatMap((a) => a.versions),
+      versions: pypi
+        ? entries.flatMap((a) => a.versions.map(toSemver).filter((v): v is string => v !== null))
+        : entries.flatMap((a) => a.versions),
       ranges: entries.flatMap((a) =>
         a.ranges.map((range) => ({
           type: range.type,
-          events: range.events.map(({ introduced, fixed, last_affected, limit }) => ({ introduced, fixed, lastAffected: last_affected, limit })),
+          events: range.events.map(({ introduced, fixed, last_affected, limit }) =>
+            pypi
+              ? { introduced: pypiEvent(introduced), fixed: pypiEvent(fixed), lastAffected: pypiEvent(last_affected), limit: pypiEvent(limit) }
+              : { introduced, fixed, lastAffected: last_affected, limit }
+          ),
         }))
       ),
     };
@@ -101,7 +117,12 @@ export interface OsvResult {
  * Queries OSV for A and for B. A query that fails or is cut makes the check partial (both failed: unavailable);
  * the migration answer goes on either way.
  */
-export async function advisoriesFor(retrieval: Retrieval, packageName: string, versions: string[]): Promise<OsvResult> {
+export async function advisoriesFor(
+  retrieval: Retrieval,
+  packageName: string,
+  versions: string[],
+  ecosystem: OsvEcosystem = "npm"
+): Promise<OsvResult> {
   const documents: SourceDocument[] = [];
   const byId = new Map<string, { vuln: ReducedVuln; document: SourceDocument }>();
   let failed = 0;
@@ -110,13 +131,13 @@ export async function advisoriesFor(retrieval: Retrieval, packageName: string, v
     let pageToken: string | null = null;
     try {
       for (let page = 1; ; page++) {
-        const query = canonicalJson({ package: { ecosystem: "npm", name: packageName }, version, ...(pageToken ? { page_token: pageToken } : {}) });
+        const query = canonicalJson({ package: { ecosystem, name: packageName }, version, ...(pageToken ? { page_token: pageToken } : {}) });
         const document = await fetchDocument(retrieval, OSV_QUERY_URL, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: query,
           manifestId: query,
-          toText: (body) => reduceOsv(body, packageName),
+          toText: (body) => reduceOsv(body, packageName, ecosystem),
         });
         // The query endpoint never answers 404 for a valid query: treat it as the check failing.
         if (document === null) throw new Upstream(404, OSV_QUERY_URL);

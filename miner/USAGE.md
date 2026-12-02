@@ -26,7 +26,7 @@ The call is paid with x402, like any Telegraph ask.
 - One npm package per question, with both versions, oldest first: `What changed in zod from 3.23.8 to 4.0.0?`
 - `Our app runs express 4.21.0; what breaks in 5.0.0?` also works.
 - Put the package name right before the first version.
-- npm only. At most 2,000 characters.
+- npm and PyPI (say "PyPI", name a Python tool or file, or paste its lines; see the [README](README.md#pypi-questions)). At most 2,000 characters.
 - A first answer takes a few seconds, up to about 20 s for a large jump. A repeat comes from the cache in under a second.
 
 ## What comes back

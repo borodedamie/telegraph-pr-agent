@@ -1,6 +1,7 @@
 // Plain-text rendering of an answer (FR-013): the `answer` field, readable without the structured parts.
 import semver from "semver";
-import type { Advisory, Answer, ChangeItem } from "./types.js";
+import type { Advisory, Answer, ChangeItem, Coverage } from "./types.js";
+import { toSemver } from "./pep440.js";
 
 type Renderable = Omit<Answer, "answer" | "summary" | "confidence">;
 
@@ -61,10 +62,26 @@ function notCoveredGroups(coverage: NonNullable<Answer["coverage"]>): { text: st
 
 export function coverageLine(coverage: NonNullable<Answer["coverage"]>): string {
   if (coverage.complete) return `Coverage complete (${plural(coverage.covered.length, "release")}).`;
+  const unordered = unorderedText(coverage.unordered ?? []);
+  if (coverage.notCovered.length === 0) {
+    return `Coverage partial: ${plural(coverage.covered.length, "release")} covered; ${unordered}.`;
+  }
   const groups = notCoveredGroups(coverage);
   const listed = groups.slice(0, MAX_LISTED_NOT_COVERED).map((g) => g.text).join(", ");
   const more = groups.slice(MAX_LISTED_NOT_COVERED).reduce((sum, g) => sum + g.count, 0);
-  return `Coverage partial: ${coverage.covered.length} of ${coverage.covered.length + coverage.notCovered.length} releases covered; not covered ${listed}${more > 0 ? ` and ${more} more` : ""}.`;
+  return `Coverage partial: ${coverage.covered.length} of ${coverage.covered.length + coverage.notCovered.length} releases covered; not covered ${listed}${more > 0 ? ` and ${more} more` : ""}${unordered ? `; ${unordered}` : ""}.`;
+}
+
+/** PyPI releases outside the supported version format (002 research R1), which the miner does not order. */
+function unorderedText(unordered: NonNullable<Coverage["unordered"]>): string {
+  if (unordered.length === 0) return "";
+  const inside = unordered.filter((u) => u.placement === "inside").map((u) => u.version);
+  const maybe = unordered.filter((u) => u.placement === "maybe").map((u) => u.version);
+  const parts = [
+    ...(inside.length > 0 ? [`not covered ${inside.join(", ")} (version format not supported)`] : []),
+    ...(maybe.length > 0 ? [`unordered, may be in range: ${maybe.join(", ")}`] : []),
+  ];
+  return parts.join("; ");
 }
 
 function securityLine(security: Answer["security"]): string {
@@ -162,13 +179,12 @@ export function render(
   const lines = [header];
   const keyChanges = keyChangesLine(answer.changes);
   if (keyChanges) lines.push(keyChanges);
-  if (request.fromAssumed) {
+  // A from-version taken from a PyPI range is not the "latest stable before the line" default (002 US5).
+  if (request.fromAssumed && request.fromRequested === null) {
     lines.push(`(from version assumed: ${request.fromResolved}, the latest stable release before the ${request.toResolved} line)`);
   }
-  const requestedFrom = request.fromRequested ?? "(not given)";
-  if (request.fromRequested !== request.fromResolved || request.toRequested !== request.toResolved) {
-    lines.push(`Requested ${requestedFrom} → ${request.toRequested}; resolved ${request.fromResolved} → ${request.toResolved}.`);
-  }
+  const requested = requestedLine(request);
+  if (requested !== null) lines.push(requested);
   lines.push(coverageLine(answer.coverage!));
   lines.push(securityLine(answer.security));
   const unassessed = lookups.unassessed ?? [];
@@ -210,6 +226,39 @@ export function render(
   return { answer: lines.join("\n"), summary: summaryFor(answer) };
 }
 
+// A PyPI request that is not one exact version: a constraint (`>=3.0,<3.1`, `^3.0`), resolved to a candidate.
+function isPypiRange(spec: string | null): boolean {
+  return spec !== null && toSemver(spec.replace(/^===?/, "")) === null;
+}
+
+function requestedLine(request: NonNullable<Answer["request"]>): string | null {
+  if (request.fromRequested === request.fromResolved && request.toRequested === request.toResolved) return null;
+  const head = `Requested ${request.fromRequested ?? "(not given)"} → ${request.toRequested}; resolved ${request.fromResolved} → ${request.toResolved}`;
+  if (request.ecosystem === "PyPI" && (isPypiRange(request.fromRequested) || isPypiRange(request.toRequested))) {
+    return `${head} (a range resolves to the highest PyPI candidate satisfying it, not to what a package manager would install).`;
+  }
+  return `${head}.`;
+}
+
+/**
+ * PyPI answers are cached by resolved versions, so every way of asking for the same upgrade shares one answer
+ * (002 US5). A cached answer still echoes the question that computed it; this puts the current question's
+ * requested versions in its place. Only the "Requested … resolved …" line depends on them.
+ */
+export function restateRequest(answer: Answer, fromRequested: string | null, toRequested: string): Answer {
+  const request = answer.request;
+  if (request === null || (request.fromRequested === fromRequested && request.toRequested === toRequested)) return answer;
+  const restated = { ...request, fromRequested, toRequested };
+  if (answer.outcome !== "found" || answer.coverage === null) return { ...answer, request: restated };
+  const before = requestedLine(request);
+  const after = requestedLine(restated);
+  const lines = answer.answer.split("\n").filter((line) => line !== before);
+  const at = lines.indexOf(coverageLine(answer.coverage));
+  if (at === -1) throw new Error("cached answer has no coverage line to place the requested versions before");
+  if (after !== null) lines.splice(at, 0, after);
+  return { ...answer, request: restated, answer: lines.join("\n") };
+}
+
 function keyChangesLine(changes: ChangeItem[]): string | null {
   const ordered = (["breaking", "deprecation", "security_fix"] as const).flatMap((kind) => changes.filter((c) => c.kind === kind));
   if (ordered.length === 0) return null;
@@ -245,7 +294,9 @@ function summaryFor(answer: Renderable): string {
     case "needs_clarification":
       return "The question needs a clearer package or version.";
     case "out_of_scope":
-      return "This miner answers questions about npm package upgrades only.";
+      // The one intended change to npm output in 002 (FR-010 exception): "npm only" stopped being true.
+      // Out-of-scope answers are never cached (answer.ts stores computed answers only), so no old text is served.
+      return "This miner answers package upgrade questions for npm and PyPI.";
     case "temporarily_unavailable":
       return "A required source is temporarily unavailable; try again later.";
   }

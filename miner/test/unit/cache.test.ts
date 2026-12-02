@@ -13,8 +13,22 @@ import {
   putManifest,
   putSnapshot,
   releaseLock,
+  repeatKey,
+  sha256Hex,
   waitForAnswer,
 } from "../../src/cache.js";
+
+describe("repeatKey ecosystem (002 research R6)", () => {
+  const parsed = { package: "requests", fromRequested: "2.31.0", toRequested: "2.32.0" };
+  it("keeps npm keys exactly as before PyPI support", () => {
+    const before = `repeat:${sha256Hex(canonicalJson({ ...parsed, processingVersion: "p10" }))}`;
+    expect(repeatKey(parsed, "p10")).toBe(before);
+    expect(repeatKey({ ...parsed, ecosystem: "npm" }, "p10")).toBe(before);
+  });
+  it("gives the same name and versions on PyPI a different key", () => {
+    expect(repeatKey({ ...parsed, ecosystem: "PyPI" }, "p10")).not.toBe(repeatKey(parsed, "p10"));
+  });
+});
 import { stubAnswer } from "../../src/stub.js";
 import type { Answer, NormalizedRequest } from "../../src/types.js";
 

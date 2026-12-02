@@ -1,0 +1,576 @@
+{
+  "version": 1,
+  "created": "2026-12-01",
+  "status": "DRAFT, not benchmark truth. Drafted by Claude from the changelogs as published on 1 Dec 2026; every quote is one line copied from its source and checked as a substring. Needs independent human review before it moves into transitions.json: keep, drop or reclassify every entry marked JUDGE, and add any breaking change the draft missed.",
+  "draftedBy": "Claude (claude-opus-5-5), 1 Dec 2026",
+  "reviewedBy": null,
+  "cases": [
+    {
+      "id": "py01",
+      "query": "What changed in the PyPI package urllib3 from 1.26.20 to 2.5.0?",
+      "package": "urllib3",
+      "from": "1.26.20",
+      "to": "2.5.0",
+      "expected": {
+        "outcome": "found",
+        "breaking": [
+          {
+            "version": "2.0.0",
+            "change": "Removed support for Python 2.7, 3.5, and 3.6",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Removed support for Python 2.7, 3.5, and 3.6 (`#883 <https://github.com/urllib3/urllib3/issues/883>`__, `#2336 <https://github.com/urllib3/urllib3/issues/2336>`__).",
+            "review": "likely breaking: removal"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Removed fallback on certificate `commonName` in `match_hostname()` function.",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Removed fallback on certificate ``commonName`` in ``match_hostname()`` function.",
+            "review": "likely breaking: removal"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Removed support for Python with an `ssl` module compiled with LibreSSL, CiscoSSL,",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Removed support for Python with an ``ssl`` module compiled with LibreSSL, CiscoSSL,",
+            "review": "likely breaking: removal"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Removed support for OpenSSL versions earlier than 1.1.1 or that don't have SNI support.",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Removed support for OpenSSL versions earlier than 1.1.1 or that don't have SNI support.",
+            "review": "likely breaking: removal"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Removed the list of default ciphers for OpenSSL 1.1.1+ and SecureTransport as their own defaults are already secure",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Removed the list of default ciphers for OpenSSL 1.1.1+ and SecureTransport as their own defaults are already secure (`#2082 <https://github.com/urllib3/urllib3/issues/2082>`__).",
+            "review": "likely breaking: removal"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Removed `urllib3.contrib.appengine.AppEngineManager` and support for Google App Engine Standard Environment",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Removed ``urllib3.contrib.appengine.AppEngineManager`` and support for Google App Engine Standard Environment (`#2044 <https://github.com/urllib3/urllib3/issues/2044>`__).",
+            "review": "likely breaking: removal"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Removed deprecated `Retry` options `method_whitelist`, `DEFAULT_REDIRECT_HEADERS_BLACKLIST`",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Removed deprecated ``Retry`` options ``method_whitelist``, ``DEFAULT_REDIRECT_HEADERS_BLACKLIST`` (`#2086 <https://github.com/urllib3/urllib3/issues/2086>`__).",
+            "review": "likely breaking: removal"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Removed `urllib3.HTTPResponse.from_httplib`",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Removed ``urllib3.HTTPResponse.from_httplib`` (`#2648 <https://github.com/urllib3/urllib3/issues/2648>`__).",
+            "review": "likely breaking: removal"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Removed default value of `None` for the `request_context` parameter of `urllib3.PoolManager.connection_from_pool_key`. This change should have no effect on users as the default value of `None` was an invalid option and was never used",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Removed default value of ``None`` for the ``request_context`` parameter of ``urllib3.PoolManager.connection_from_pool_key``. This change should have no effect on users as the default value of ``None`` was an invalid option and was never used (`#1897 <https://github.com/urllib3/urllib3/issues/1897>`__).",
+            "review": "likely breaking: removal"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Removed the `urllib3.request` module. `urllib3.request.RequestMethods` has been made a private API.",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Removed the ``urllib3.request`` module. ``urllib3.request.RequestMethods`` has been made a private API.",
+            "review": "likely breaking: removal"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Removed support for SSLv3.0 from the `urllib3.contrib.pyopenssl` even when support is available from the compiled OpenSSL library",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Removed support for SSLv3.0 from the ``urllib3.contrib.pyopenssl`` even when support is available from the compiled OpenSSL library (`#2233 <https://github.com/urllib3/urllib3/issues/2233>`__).",
+            "review": "likely breaking: removal"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Removed the deprecated `urllib3.contrib.ntlmpool` module",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Removed the deprecated ``urllib3.contrib.ntlmpool`` module (`#2339 <https://github.com/urllib3/urllib3/issues/2339>`__).",
+            "review": "likely breaking: removal"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Removed `DEFAULT_CIPHERS`, `HAS_SNI`, `USE_DEFAULT_SSLCONTEXT_CIPHERS`, from the private module `urllib3.util.ssl_`",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Removed ``DEFAULT_CIPHERS``, ``HAS_SNI``, ``USE_DEFAULT_SSLCONTEXT_CIPHERS``, from the private module ``urllib3.util.ssl_`` (`#2168 <https://github.com/urllib3/urllib3/issues/2168>`__).",
+            "review": "likely breaking: removal"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Removed `urllib3.exceptions.SNIMissingWarning`",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Removed ``urllib3.exceptions.SNIMissingWarning`` (`#2168 <https://github.com/urllib3/urllib3/issues/2168>`__).",
+            "review": "likely breaking: removal"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Removed the `_prepare_conn` method from `HTTPConnectionPool`. Previously this was only used to call `HTTPSConnection.set_cert()` by `HTTPSConnectionPool`",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Removed the ``_prepare_conn`` method from ``HTTPConnectionPool``. Previously this was only used to call ``HTTPSConnection.set_cert()`` by ``HTTPSConnectionPool`` (`#1985 <https://github.com/urllib3/urllib3/issues/1985>`__).",
+            "review": "likely breaking: removal"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Removed `tls_in_tls_required` property from `HTTPSConnection`. This is now determined from the `scheme` parameter in `HTTPConnection.set_tunnel()`",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Removed ``tls_in_tls_required`` property from ``HTTPSConnection``. This is now determined from the ``scheme`` parameter in ``HTTPConnection.set_tunnel()`` (`#1985 <https://github.com/urllib3/urllib3/issues/1985>`__).",
+            "review": "likely breaking: removal"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Removed the `strict` parameter/attribute from `HTTPConnection`, `HTTPSConnection`, `HTTPConnectionPool`, `HTTPSConnectionPool`, and `HTTPResponse`",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Removed the ``strict`` parameter/attribute from ``HTTPConnection``, ``HTTPSConnection``, ``HTTPConnectionPool``, ``HTTPSConnectionPool``, and ``HTTPResponse`` (`#2064 <https://github.com/urllib3/urllib3/issues/2064>`__).",
+            "review": "likely breaking: removal"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Changed `urllib3.response.HTTPResponse.read` to respect the semantics of `io.BufferedIOBase` regardless of compression. Specifically, this method:",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Changed ``urllib3.response.HTTPResponse.read`` to respect the semantics of ``io.BufferedIOBase`` regardless of compression. Specifically, this method:",
+            "review": "JUDGE: behaviour change, breaking for some callers?"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Changed `urllib3.HTTPConnection.getresponse` to return an instance of `urllib3.HTTPResponse` instead of `http.client.HTTPResponse`",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Changed ``urllib3.HTTPConnection.getresponse`` to return an instance of ``urllib3.HTTPResponse`` instead of ``http.client.HTTPResponse`` (`#2648 <https://github.com/urllib3/urllib3/issues/2648>`__).",
+            "review": "JUDGE: behaviour change, breaking for some callers?"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Changed `ssl_version` to instead set the corresponding `SSLContext.minimum_version`",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Changed ``ssl_version`` to instead set the corresponding ``SSLContext.minimum_version``",
+            "review": "JUDGE: behaviour change, breaking for some callers?"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Changed default `SSLContext.minimum_version` to be `TLSVersion.TLSv1_2` in line with Python 3.10",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Changed default ``SSLContext.minimum_version`` to be ``TLSVersion.TLSv1_2`` in line with Python 3.10 (`#2373 <https://github.com/urllib3/urllib3/issues/2373>`__).",
+            "review": "JUDGE: behaviour change, breaking for some callers?"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Changed `ProxyError` to wrap any connection error (timeout, TLS, DNS) that occurs when connecting to the proxy",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Changed ``ProxyError`` to wrap any connection error (timeout, TLS, DNS) that occurs when connecting to the proxy (`#2482 <https://github.com/urllib3/urllib3/pull/2482>`__).",
+            "review": "JUDGE: behaviour change, breaking for some callers?"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Changed `urllib3.util.create_urllib3_context` to not override the system cipher suites with",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Changed ``urllib3.util.create_urllib3_context`` to not override the system cipher suites with",
+            "review": "JUDGE: behaviour change, breaking for some callers?"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Changed `multipart/form-data` header parameter formatting matches the WHATWG HTML Standard as of 2021-06-10. Control characters in filenames are no longer percent encoded",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Changed ``multipart/form-data`` header parameter formatting matches the WHATWG HTML Standard as of 2021-06-10. Control characters in filenames are no longer percent encoded (`#2257 <https://github.com/urllib3/urllib3/issues/2257>`__).",
+            "review": "JUDGE: behaviour change, breaking for some callers?"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Changed the error raised when connecting via HTTPS when the `ssl` module isn't available from `SSLError` to `ImportError`",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Changed the error raised when connecting via HTTPS when the ``ssl`` module isn't available from ``SSLError`` to ``ImportError`` (`#2589 <https://github.com/urllib3/urllib3/issues/2589>`__).",
+            "review": "JUDGE: behaviour change, breaking for some callers?"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Changed `HTTPConnection.request()` to always use lowercase chunk boundaries when sending requests with `Transfer-Encoding: chunked`",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Changed ``HTTPConnection.request()`` to always use lowercase chunk boundaries when sending requests with ``Transfer-Encoding: chunked`` (`#2515 <https://github.com/urllib3/urllib3/issues/2515>`__).",
+            "review": "JUDGE: behaviour change, breaking for some callers?"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Changed `enforce_content_length` default to True, preventing silent data loss when reading streamed responses",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Changed ``enforce_content_length`` default to True, preventing silent data loss when reading streamed responses (`#2514 <https://github.com/urllib3/urllib3/issues/2514>`__).",
+            "review": "JUDGE: behaviour change, breaking for some callers?"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Changed internal implementation of `HTTPHeaderDict` to use `dict` instead of `collections.OrderedDict` for better performance",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Changed internal implementation of ``HTTPHeaderDict`` to use ``dict`` instead of ``collections.OrderedDict`` for better performance (`#2080 <https://github.com/urllib3/urllib3/issues/2080>`__).",
+            "review": "JUDGE: behaviour change, breaking for some callers?"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Changed the `urllib3.contrib.pyopenssl` module to wrap `OpenSSL.SSL.Error` with `ssl.SSLError` in `PyOpenSSLContext.load_cert_chain`",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Changed the ``urllib3.contrib.pyopenssl`` module to wrap ``OpenSSL.SSL.Error`` with ``ssl.SSLError`` in ``PyOpenSSLContext.load_cert_chain`` (`#2628 <https://github.com/urllib3/urllib3/issues/2628>`__).",
+            "review": "JUDGE: behaviour change, breaking for some callers?"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Changed usage of the deprecated `socket.error` to `OSError`",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Changed usage of the deprecated ``socket.error`` to ``OSError`` (`#2120 <https://github.com/urllib3/urllib3/issues/2120>`__).",
+            "review": "JUDGE: behaviour change, breaking for some callers?"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Changed all parameters in the `HTTPConnection` and `HTTPSConnection` constructors to be keyword-only except `host` and `port`",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Changed all parameters in the ``HTTPConnection`` and ``HTTPSConnection`` constructors to be keyword-only except ``host`` and ``port`` (`#1985 <https://github.com/urllib3/urllib3/issues/1985>`__).",
+            "review": "JUDGE: behaviour change, breaking for some callers?"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Changed `HTTPConnection.getresponse()` to set the socket timeout from `HTTPConnection.timeout` value before reading",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Changed ``HTTPConnection.getresponse()`` to set the socket timeout from ``HTTPConnection.timeout`` value before reading",
+            "review": "JUDGE: behaviour change, breaking for some callers?"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Changed the `_proxy_host` property to `_tunnel_host` in `HTTPConnectionPool` to more closely match how the property is used (value in `HTTPConnection.set_tunnel()`)",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Changed the ``_proxy_host`` property to ``_tunnel_host`` in ``HTTPConnectionPool`` to more closely match how the property is used (value in ``HTTPConnection.set_tunnel()``) (`#1985 <https://github.com/urllib3/urllib3/issues/1985>`__).",
+            "review": "JUDGE: behaviour change, breaking for some callers?"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Changed name of `Retry.BACK0FF_MAX` to be `Retry.DEFAULT_BACKOFF_MAX`.",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Changed name of ``Retry.BACK0FF_MAX`` to be ``Retry.DEFAULT_BACKOFF_MAX``.",
+            "review": "JUDGE: behaviour change, breaking for some callers?"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Changed TLS handshakes to use `SSLContext.check_hostname` when possible",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Changed TLS handshakes to use ``SSLContext.check_hostname`` when possible (`#2452 <https://github.com/urllib3/urllib3/pull/2452>`__).",
+            "review": "JUDGE: behaviour change, breaking for some callers?"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Changed `server_hostname` to behave like other parameters only used by `HTTPSConnectionPool`",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Changed ``server_hostname`` to behave like other parameters only used by ``HTTPSConnectionPool`` (`#2537 <https://github.com/urllib3/urllib3/pull/2537>`__).",
+            "review": "JUDGE: behaviour change, breaking for some callers?"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Changed the default `blocksize` to 16KB to match OpenSSL's default read amounts",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Changed the default ``blocksize`` to 16KB to match OpenSSL's default read amounts (`#2348 <https://github.com/urllib3/urllib3/pull/2348>`__).",
+            "review": "JUDGE: behaviour change, breaking for some callers?"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Changed `HTTPResponse.read()` to raise an error when calling with `decode_content=False` after using `decode_content=True` to prevent data loss",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Changed ``HTTPResponse.read()`` to raise an error when calling with ``decode_content=False`` after using ``decode_content=True`` to prevent data loss (`#2800 <https://github.com/urllib3/urllib3/issues/2800>`__).",
+            "review": "JUDGE: behaviour change, breaking for some callers?"
+          },
+          {
+            "version": "2.1.0",
+            "change": "Removed support for the deprecated urllib3[secure] extra.",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Removed support for the deprecated urllib3[secure] extra. (`#2680 <https://github.com/urllib3/urllib3/issues/2680>`__)",
+            "review": "likely breaking: removal"
+          },
+          {
+            "version": "2.1.0",
+            "change": "Removed support for the deprecated SecureTransport TLS implementation.",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Removed support for the deprecated SecureTransport TLS implementation. (`#2681 <https://github.com/urllib3/urllib3/issues/2681>`__)",
+            "review": "likely breaking: removal"
+          },
+          {
+            "version": "2.1.0",
+            "change": "Removed support for the end-of-life Python 3.7.",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Removed support for the end-of-life Python 3.7. (`#3143 <https://github.com/urllib3/urllib3/issues/3143>`__)",
+            "review": "likely breaking: removal"
+          },
+          {
+            "version": "2.2.3",
+            "change": "Drop support for end-of-life PyPy3.8 and PyPy3.9.",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Drop support for end-of-life PyPy3.8 and PyPy3.9. (`#3475 <https://github.com/urllib3/urllib3/issues/3475>`__)",
+            "review": "likely breaking: removal"
+          },
+          {
+            "version": "2.3.0",
+            "change": "Removed support for Python 3.8.",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Removed support for Python 3.8. (`#3492 <https://github.com/urllib3/urllib3/issues/3492>`__)",
+            "review": "likely breaking: removal"
+          },
+          {
+            "version": "2.2.1",
+            "change": "Changed `InvalidChunkLength` to `ProtocolError` when response terminates before the chunk length is sent.",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Changed ``InvalidChunkLength`` to ``ProtocolError`` when response terminates before the chunk length is sent. (`#2860 <https://github.com/urllib3/urllib3/issues/2860>`__)",
+            "review": "JUDGE: exception type change"
+          },
+          {
+            "version": "2.2.1",
+            "change": "Changed `ProtocolError` to be more verbose on incomplete reads with excess content.",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Changed ``ProtocolError`` to be more verbose on incomplete reads with excess content. (`#3261 <https://github.com/urllib3/urllib3/issues/3261>`__)",
+            "review": "JUDGE: exception type change"
+          }
+        ],
+        "deprecations": [
+          {
+            "version": "2.0.0",
+            "change": "Deprecated `HTTPResponse.getheaders()` and `HTTPResponse.getheader()` which will be removed in urllib3 v2.1.0. Instead use `HTTPResponse.headers` and `HTTPResponse.headers.get(name, default)`.",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Deprecated ``HTTPResponse.getheaders()`` and ``HTTPResponse.getheader()`` which will be removed in urllib3 v2.1.0. Instead use ``HTTPResponse.headers`` and ``HTTPResponse.headers.get(name, default)``. (`#1543 <https://github.com/urllib3/urllib3/issues/1543>`__, `#2814 <https://github.com/urllib3/urllib3/issues/2814>`__).",
+            "review": "deprecation"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Deprecated `urllib3.contrib.pyopenssl` module which will be removed in urllib3 v2.1.0",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Deprecated ``urllib3.contrib.pyopenssl`` module which will be removed in urllib3 v2.1.0 (`#2691 <https://github.com/urllib3/urllib3/issues/2691>`__).",
+            "review": "deprecation"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Deprecated `urllib3.contrib.securetransport` module which will be removed in urllib3 v2.1.0",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Deprecated ``urllib3.contrib.securetransport`` module which will be removed in urllib3 v2.1.0 (`#2692 <https://github.com/urllib3/urllib3/issues/2692>`__).",
+            "review": "deprecation"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Deprecated `ssl_version` option in favor of `ssl_minimum_version`. `ssl_version` will be removed in urllib3 v2.1.0",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Deprecated ``ssl_version`` option in favor of ``ssl_minimum_version``. ``ssl_version`` will be removed in urllib3 v2.1.0 (`#2110 <https://github.com/urllib3/urllib3/issues/2110>`__).",
+            "review": "deprecation"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Deprecated the `strict` parameter of `PoolManager.connection_from_context()` as it's not longer needed in Python 3.x. It will be removed in urllib3 v2.1.0",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Deprecated the ``strict`` parameter of ``PoolManager.connection_from_context()`` as it's not longer needed in Python 3.x. It will be removed in urllib3 v2.1.0 (`#2267 <https://github.com/urllib3/urllib3/issues/2267>`__)",
+            "review": "deprecation"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Deprecated the `NewConnectionError.pool` attribute which will be removed in urllib3 v2.1.0",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Deprecated the ``NewConnectionError.pool`` attribute which will be removed in urllib3 v2.1.0 (`#2271 <https://github.com/urllib3/urllib3/issues/2271>`__).",
+            "review": "deprecation"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Deprecated `format_header_param_html5` and `format_header_param` in favor of `format_multipart_header_param`",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Deprecated ``format_header_param_html5`` and ``format_header_param`` in favor of ``format_multipart_header_param`` (`#2257 <https://github.com/urllib3/urllib3/issues/2257>`__).",
+            "review": "deprecation"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Deprecated `RequestField.header_formatter` parameter which will be removed in urllib3 v2.1.0",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Deprecated ``RequestField.header_formatter`` parameter which will be removed in urllib3 v2.1.0 (`#2257 <https://github.com/urllib3/urllib3/issues/2257>`__).",
+            "review": "deprecation"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Deprecated `HTTPSConnection.set_cert()` method. Instead pass parameters to the `HTTPSConnection` constructor",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Deprecated ``HTTPSConnection.set_cert()`` method. Instead pass parameters to the ``HTTPSConnection`` constructor (`#1985 <https://github.com/urllib3/urllib3/issues/1985>`__).",
+            "review": "deprecation"
+          },
+          {
+            "version": "2.0.0",
+            "change": "Deprecated `HTTPConnection.request_chunked()` method which will be removed in urllib3 v2.1.0. Instead pass `chunked=True` to `HTTPConnection.request()`",
+            "migration": null,
+            "source": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst",
+            "quote": "Deprecated ``HTTPConnection.request_chunked()`` method which will be removed in urllib3 v2.1.0. Instead pass ``chunked=True`` to ``HTTPConnection.request()`` (`#1985 <https://github.com/urllib3/urllib3/issues/1985>`__).",
+            "review": "deprecation"
+          }
+        ]
+      }
+    },
+    {
+      "id": "py02",
+      "query": "What changed in the PyPI package werkzeug from 2.3.8 to 3.0.6?",
+      "package": "Werkzeug",
+      "from": "2.3.8",
+      "to": "3.0.6",
+      "expected": {
+        "outcome": "found",
+        "breaking": [
+          {
+            "version": "3.0.0",
+            "change": "Remove previously deprecated code.",
+            "migration": null,
+            "source": "https://github.com/pallets/werkzeug/blob/main/CHANGES.rst",
+            "quote": "Remove previously deprecated code. :pr:`2768`",
+            "review": "likely breaking: removal"
+          },
+          {
+            "version": "3.0.0",
+            "change": "`generate_password_hash` uses scrypt by default.",
+            "migration": null,
+            "source": "https://github.com/pallets/werkzeug/blob/main/CHANGES.rst",
+            "quote": "``generate_password_hash`` uses scrypt by default. :issue:`2769`",
+            "review": "JUDGE: default change; old hashes still verify"
+          },
+          {
+            "version": "3.0.2",
+            "change": "Raise an error if converter arguments cannot be parsed.",
+            "migration": null,
+            "source": "https://github.com/pallets/werkzeug/blob/main/CHANGES.rst",
+            "quote": "Raise an error if converter arguments cannot be parsed. :issue:`2822`",
+            "review": "JUDGE: new error for bad input"
+          },
+          {
+            "version": "3.0.3",
+            "change": "Only allow `localhost`, `.localhost`, `127.0.0.1`, or the specified",
+            "migration": null,
+            "source": "https://github.com/pallets/werkzeug/blob/main/CHANGES.rst",
+            "quote": "Only allow ``localhost``, ``.localhost``, ``127.0.0.1``, or the specified",
+            "review": "JUDGE: dev-server debugger hosts restricted (security fix)"
+          }
+        ],
+        "deprecations": [
+          {
+            "version": "3.0.0",
+            "change": "Deprecate the `__version__` attribute. Use feature detection, or",
+            "migration": null,
+            "source": "https://github.com/pallets/werkzeug/blob/main/CHANGES.rst",
+            "quote": "Deprecate the ``__version__`` attribute. Use feature detection, or",
+            "review": "deprecation"
+          }
+        ]
+      }
+    },
+    {
+      "id": "py03",
+      "query": "What changed in the PyPI package flask from 2.3.3 to 3.0.3?",
+      "package": "Flask",
+      "from": "2.3.3",
+      "to": "3.0.3",
+      "expected": {
+        "outcome": "found",
+        "breaking": [
+          {
+            "version": "3.0.0",
+            "change": "Remove previously deprecated code.",
+            "migration": null,
+            "source": "https://github.com/pallets/flask/blob/main/CHANGES.rst",
+            "quote": "Remove previously deprecated code. :pr:`5223`",
+            "review": "likely breaking: removal"
+          },
+          {
+            "version": "3.0.0",
+            "change": "Require Werkzeug >= 3.0.0.",
+            "migration": null,
+            "source": "https://github.com/pallets/flask/blob/main/CHANGES.rst",
+            "quote": "Require Werkzeug >= 3.0.0.",
+            "review": "likely breaking: dependency floor"
+          },
+          {
+            "version": "3.0.0",
+            "change": "Restructure the code such that the Flask (app) and Blueprint",
+            "migration": null,
+            "source": "https://github.com/pallets/flask/blob/main/CHANGES.rst",
+            "quote": "Restructure the code such that the Flask (app) and Blueprint",
+            "review": "JUDGE: internal restructure, breaking only for subclassers?"
+          }
+        ],
+        "deprecations": [
+          {
+            "version": "3.0.0",
+            "change": "Deprecate the `__version__` attribute. Use feature detection, or",
+            "migration": null,
+            "source": "https://github.com/pallets/flask/blob/main/CHANGES.rst",
+            "quote": "Deprecate the ``__version__`` attribute. Use feature detection, or",
+            "review": "deprecation"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pyn01",
+      "query": "What changed in the PyPI package sshuttle from 1.3.2 to 2.0.0?",
+      "package": "sshuttle",
+      "from": "1.3.2",
+      "to": "2.0.0",
+      "expected": {
+        "outcome": "not_found",
+        "breaking": [],
+        "deprecations": [],
+        "notes": "Negative source-discovery control: PyPI lists no project links and no home page, so there is no repository to read."
+      }
+    }
+  ]
+}
