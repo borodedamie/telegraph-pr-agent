@@ -3,7 +3,7 @@ import {
   IntroducedVulnerabilityError,
   migrationFindings,
   migrationPrompt,
-  isMigrationMiner,
+  isMigrationAnswer,
   NotFoundAssessmentError,
 } from "./miner-assessment.js";
 import { answerQuestion } from "../../miner/src/answer.js";
@@ -187,7 +187,7 @@ export const applyAssessment = async (options: {
     const errorReply = minerErrorReply(options.purchase.result ?? options.purchase.answer);
     if (errorReply) throw new InvalidAssessmentError(errorReply);
     const answer =
-      isMigrationMiner(options.purchase.minerId, options.migrationMinerId)
+      isMigrationAnswer(options.purchase, options.migrationMinerId)
         ? JSON.stringify({
             findings: migrationFindings(
               options.purchase.result ?? JSON.parse(options.purchase.answer),

@@ -278,7 +278,8 @@ it("stops buying when a payment fails but still reports the earlier PR failure",
   expect(mocks.failed).toHaveBeenCalledWith(expect.stringContaining("react: QUESTION_ANSWERING_GENERAL: no ranked miner answered — 7314: HTTP 402"));
 });
 
-it("skips a PyPI upgrade whose version form miner 7314 does not answer, without paying", async () => {
+it("skips a PyPI upgrade whose version form our miner does not answer, without paying", async () => {
+  vi.stubEnv("PREFERRED_MINER_ID", "7314");
   mocks.candidates.mockResolvedValue([{ ecosystem: "PyPI", package: "pytz", currentVersion: "2024.1.post1", targetVersion: "2026.6" },
     { package: "good" }]);
   await run();
@@ -375,6 +376,23 @@ it("resolves the old miner id 7314 to our miner's current id and passes it to pa
   expect(mocks.client).toHaveBeenCalledWith(expect.objectContaining({ preferredMinerId: "5083" }));
   expect(mocks.purchase).toHaveBeenCalledWith(expect.objectContaining({ migrationMinerId: "5083" }));
   expect(mocks.apply).toHaveBeenCalledWith(expect.objectContaining({ migrationMinerId: "5083" }));
+});
+
+it("buys an unusual PyPI version form from ranked miners when our miner is not asked first", async () => {
+  mocks.findMiner.mockResolvedValue(null);
+  mocks.candidates.mockResolvedValue([{ ecosystem: "PyPI", package: "pytz", currentVersion: "2024.1.post1", targetVersion: "2026.6" }]);
+  await run();
+  expect(mocks.purchase).toHaveBeenCalledOnce();
+});
+
+it("warns and buys from ranked miners when the miner list cannot be read, instead of failing the run", async () => {
+  vi.stubEnv("PREFERRED_MINER_ID", "7314");
+  mocks.findMiner.mockRejectedValue(new Error("QUESTION_ANSWERING_GENERAL: miner list HTTP 503"));
+  await run();
+  expect(mocks.warning).toHaveBeenCalledWith(expect.stringContaining("Could not look up Package Release Intelligence (QUESTION_ANSWERING_GENERAL: miner list HTTP 503)"));
+  expect(mocks.client).toHaveBeenCalledWith(expect.objectContaining({ preferredMinerId: "7314" }));
+  expect(mocks.purchase).toHaveBeenCalledWith(expect.objectContaining({ migrationMinerId: null }));
+  expect(mocks.failed).not.toHaveBeenCalled();
 });
 
 it("keeps another preferred miner as set, and warns when our miner is not listed", async () => {

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { migrationFindings, migrationPrompt, pypiVersionSupported } from "../src/miner-assessment.js";
+import { isMigrationAnswer, isMigrationMiner, migrationFindings, migrationPrompt, pypiVersionSupported } from "../src/miner-assessment.js";
 import { parseFindings } from "../src/assessment.js";
 import { parse } from "../../miner/src/parse.js";
 
@@ -115,4 +115,13 @@ it("rejects a PyPI answer for another package or version pair", () => {
 it("accepts only the PyPI version forms the miner orders", () => {
   for (const version of ["3.0", "3.0.0", "v2.3.8", "2.0.0rc1", "1.0a1", "2026.6"]) expect(pypiVersionSupported(version)).toBe(true);
   for (const version of ["1.0.post1", "1!2.0", "1.0.dev1", "1.0+local", "1.2.3.4"]) expect(pypiVersionSupported(version)).toBe(false);
+});
+
+it("treats only today's id as our miner for a new purchase, and 7314 with our name as ours on saved rows", () => {
+  expect(isMigrationMiner("5083", "5083")).toBe(true);
+  expect(isMigrationMiner("7314", "5083")).toBe(false);
+  expect(isMigrationMiner("7314", null)).toBe(false);
+  expect(isMigrationAnswer({ minerId: "7314", minerName: "Package Release Intelligence" }, "5083")).toBe(true);
+  expect(isMigrationAnswer({ minerId: "7314", minerName: "Another miner" }, "5083")).toBe(false);
+  expect(isMigrationAnswer({ minerId: "5083", minerName: "Package Release Intelligence" }, "5083")).toBe(true);
 });

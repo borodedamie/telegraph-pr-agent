@@ -588,7 +588,7 @@ describe("one-invocation dependency updates", () => {
     const prepare = vi.spyOn(updateModule, "prepareUpdate").mockResolvedValue({ finding, files: [] });
     vi.spyOn(prModule, "createDependencyPr").mockResolvedValue("https://github.com/team/repo/pull/1");
     const input = { ...options(), dependencies: [{ ...dependency, targetVersion: finding.targetVersion }],
-      purchase: { ...options().purchase, minerId: "7314", answer: "Migration prose, not JSON", result: {
+      purchase: { ...options().purchase, minerId: "7314", minerName: "Package Release Intelligence", answer: "Migration prose, not JSON", result: {
         outcome: "found", request: { ecosystem: "npm", package: dependency.package,
           fromResolved: dependency.currentVersion, toResolved: finding.targetVersion },
         changes: [{ kind: "breaking", version: finding.targetVersion, evidenceType: "documented", change: "API changed",

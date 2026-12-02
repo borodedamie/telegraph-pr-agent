@@ -17,9 +17,18 @@ export const MIGRATION_MINER_ID = "7314";
 /** How our miner is found after a renumbering: its registered slug and its URL. */
 export const MIGRATION_MINER_SLUG = "package-release-intel";
 export const MIGRATION_MINER_URL = "https://telegraph-pr-miner-n30sk.vercel.app";
-/** Whether an answer came from our miner: its current id from the node, or the old id on earlier rows. */
+/** The name our miner's answers carry; on saved rows it tells our old 7314 apart from any later holder of that id. */
+export const MIGRATION_MINER_NAME = "Package Release Intelligence";
+/** Whether a miner about to be paid is ours: only its current id from the node counts, since ids get reassigned. */
 export const isMigrationMiner = (minerId: string, currentId?: string | null): boolean =>
-  minerId === MIGRATION_MINER_ID || (!!currentId && minerId === currentId);
+  !!currentId && minerId === currentId;
+/** Whether a recorded answer came from our miner: its current id, or 7314 with our name (rows before the renumbering). */
+export const isMigrationAnswer = (
+  answer: { minerId: string; minerName?: string | null },
+  currentId?: string | null,
+): boolean =>
+  isMigrationMiner(answer.minerId, currentId) ||
+  (answer.minerId === MIGRATION_MINER_ID && answer.minerName === MIGRATION_MINER_NAME);
 export const migrationPrompt = (dependency: Dependency): string =>
   `What changed in ${dependency.ecosystem === "PyPI" ? "the PyPI package " : ""}${dependency.package} from ${dependency.currentVersion} to ${dependency.targetVersion}?`;
 

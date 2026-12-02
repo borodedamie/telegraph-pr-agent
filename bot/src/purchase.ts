@@ -28,7 +28,7 @@ import {
   type IntelligenceClient,
   type Purchase,
 } from "./x402.js";
-import { isMigrationMiner, migrationPrompt } from "./miner-assessment.js";
+import { isMigrationAnswer, isMigrationMiner, migrationPrompt } from "./miner-assessment.js";
 import type { Dependency } from "./scan.js";
 
 export type Ledger = {
@@ -196,7 +196,8 @@ export const purchaseAssessment = async (options: {
     throw new AttemptConflictError(legacyCheck.reason);
   // The legacy instruction prompt and the migration question are different billable requests.
   if (
-    isMigrationMiner(legacy?.minerId ?? "", options.migrationMinerId) &&
+    !!legacy &&
+    isMigrationAnswer(legacy, options.migrationMinerId) &&
     !legacy.result &&
     !legacy.answer.trim().startsWith("{")
   ) {
