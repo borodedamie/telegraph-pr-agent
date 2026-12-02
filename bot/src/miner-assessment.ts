@@ -1,6 +1,7 @@
 import semver from "semver";
 import { z } from "zod";
 import type { Dependency } from "./scan.js";
+import { canonicalName, toSemver } from "../../miner/src/pep440.js";
 
 /** Change kinds in display order: the most consequential first. */
 export const CHANGE_KINDS = ["breaking", "deprecation", "security_fix"] as const;
@@ -12,14 +13,18 @@ export class IntroducedVulnerabilityError extends Error {}
 
 export const MIGRATION_MINER_ID = "7314";
 export const migrationPrompt = (dependency: Dependency): string =>
-  `What changed in ${dependency.package} from ${dependency.currentVersion} to ${dependency.targetVersion}?`;
+  `What changed in ${dependency.ecosystem === "PyPI" ? "the PyPI package " : ""}${dependency.package} from ${dependency.currentVersion} to ${dependency.targetVersion}?`;
+
+/** A PyPI version miner 7314 can order (FR-003): one to three release parts, optionally a pre-release. */
+export const pypiVersionSupported = (version: string): boolean =>
+  toSemver(version) !== null;
 
 // Validate the fields the adapter consumes; the miner owns its full response schema.
 const migrationAnswer = z.object({
   outcome: z.enum(["found", "not_found"]),
   request: z
     .object({
-      ecosystem: z.literal("npm"),
+      ecosystem: z.enum(["npm", "PyPI"]),
       package: z.string(),
       fromResolved: z.string().nullable(),
       toResolved: z.string().nullable(),
@@ -59,7 +64,7 @@ const migrationAnswer = z.object({
   sources: z.array(z.object({ id: z.string(), url: z.string().url() })),
 });
 
-/** Convert evidence for the verified npm version pair; not_found is a distinct report-only outcome. */
+/** Convert evidence for the verified npm or PyPI version pair; not_found is a distinct report-only outcome. */
 export const migrationFindings = (
   response: unknown,
   dependencies: Dependency[],
@@ -74,12 +79,20 @@ export const migrationFindings = (
   const request = answer.request;
   if (!request || !answer.coverage)
     throw new Error("Found migration requires resolved versions and coverage");
+  // PyPI names and versions match in normalised form: Flask_SQLAlchemy is Flask-SQLAlchemy, 3.0 is 3.0.0.
+  // The miner orders PyPI versions as semver (FR-003), so the same mapping orders them here.
+  const pypi = request.ecosystem === "PyPI";
+  const name = (value: string) => (pypi ? canonicalName(value) : value);
+  const ordered = (value: string | null | undefined) =>
+    pypi && value ? toSemver(value) : (value ?? null);
+  const same = (a: string | null | undefined, b: string | null | undefined) =>
+    ordered(a) !== null && ordered(a) === ordered(b);
   const dependency = dependencies.find(
     (entry) =>
       entry.ecosystem === request.ecosystem &&
-      entry.package === request.package &&
-      entry.currentVersion === request.fromResolved &&
-      entry.targetVersion === request.toResolved,
+      name(entry.package) === name(request.package) &&
+      same(entry.currentVersion, request.fromResolved) &&
+      same(entry.targetVersion, request.toResolved),
   );
   if (!dependency)
     throw new Error(
@@ -98,9 +111,9 @@ export const migrationFindings = (
     (change) =>
       change.evidenceType === "documented" &&
       change.excerpt &&
-      semver.valid(change.version) &&
-      semver.gt(change.version, dependency.currentVersion) &&
-      semver.lte(change.version, dependency.targetVersion!),
+      semver.valid(ordered(change.version)) &&
+      semver.gt(ordered(change.version)!, ordered(dependency.currentVersion)!) &&
+      semver.lte(ordered(change.version)!, ordered(dependency.targetVersion)!),
   );
   const fixed = answer.security.advisories.filter(
     (advisory) =>
@@ -147,11 +160,11 @@ export const migrationFindings = (
     .join("\n")
     .slice(0, 4000);
   // Most consequential first: breaking, then deprecations, then security fixes; oldest version first within each.
-  const ordered = [...changes]
+  const listed = [...changes]
     .sort(
       (a, b) =>
         CHANGE_KINDS.indexOf(a.kind) - CHANGE_KINDS.indexOf(b.kind) ||
-        semver.compare(a.version, b.version),
+        semver.compare(ordered(a.version)!, ordered(b.version)!),
     )
     .slice(0, 200)
     .map((change) => {
@@ -180,7 +193,7 @@ export const migrationFindings = (
       reason,
       cves,
       sources,
-      changes: ordered,
+      changes: listed,
     },
   ];
 };

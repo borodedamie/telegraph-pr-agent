@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { purchaseAssessment, markAssessmentResult, recordProposal } from "../src/purchase.js";
 import { LEDGER_FILE, type AttemptRow } from "../src/ledger.js";
-import { AskFailedError, BudgetCapError, type OnAttempt, type Purchase } from "../src/x402.js";
+import { BudgetCapError, type OnAttempt, type Purchase } from "../src/x402.js";
 
 const directories: string[] = [];
 afterEach(() => { for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true }); });
@@ -146,19 +146,20 @@ it("reuses paid answers with missing evidence without paying twice", async () =>
   expect(f.payments()).toBe(1);
 });
 
-it("skips the npm-only miner for Python before reserving or paying, allowing fallback", async () => {
+it("sends a Python dependency's PyPI question to miner 7314 and keeps its answer", async () => {
   const f = fixture();
-  const options = { ...f.options, dependency: { ...f.options.dependency, ecosystem: "PyPI" as const } };
-  const buy = f.buy.getMockImplementation()!;
-  f.buy.mockImplementationOnce(async (intent, query, onAttempt) => {
-    await expect(onAttempt!({ state: "reserved", minerId: "7314" })).rejects.toBeInstanceOf(AskFailedError);
-    expect(readFileSync(f.path, "utf8")).toBe("");
-    expect(f.payments()).toBe(0);
-    return buy(intent, query, onAttempt);
+  const options = { ...f.options, dependency: { ...f.options.dependency, ecosystem: "PyPI" as const, package: "werkzeug",
+    source: "requirements.txt", declared: "==2.3.8", currentVersion: "2.3.8", targetVersion: "3.0.6" } };
+  f.buy.mockImplementationOnce(async (_intent, query, onAttempt) => {
+    if (typeof query !== "function") throw new Error("Expected miner-specific query");
+    expect(query("7314")).toBe("What changed in the PyPI package werkzeug from 2.3.8 to 3.0.6?");
+    expect(query("302")).toBe(f.options.query);
+    await onAttempt!({ state: "reserved", minerId: "7314" });
+    await onAttempt!({ state: "request_sent", minerId: "7314", quotedAmountUsdc: 0.02 });
+    return { ...f.purchase, minerId: "7314", receiptHash: "receipt-pypi" };
   });
-  await purchaseAssessment(options);
-  expect(f.payments()).toBe(1);
-  expect(f.rows().every((row) => row.minerId === "302")).toBe(true);
+  expect(await purchaseAssessment(options)).toMatchObject({ minerId: "7314", receiptHash: "receipt-pypi" });
+  expect(f.rows().filter((row) => row.minerId).every((row) => row.minerId === "7314")).toBe(true);
 });
 
 it("appends unusable quality once without changing payment evidence or buying again", async () => {

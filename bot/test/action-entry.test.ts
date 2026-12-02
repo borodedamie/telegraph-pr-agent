@@ -277,6 +277,16 @@ it("stops buying when a payment fails but still reports the earlier PR failure",
   expect(mocks.failed).toHaveBeenCalledWith(expect.stringContaining("react: QUESTION_ANSWERING_GENERAL: no ranked miner answered — 7314: HTTP 402"));
 });
 
+it("skips a PyPI upgrade whose version form miner 7314 does not answer, without paying", async () => {
+  mocks.candidates.mockResolvedValue([{ ecosystem: "PyPI", package: "pytz", currentVersion: "2024.1.post1", targetVersion: "2026.6" },
+    { package: "good" }]);
+  await run();
+  expect(mocks.purchase).toHaveBeenCalledOnce();
+  expect(mocks.purchase.mock.calls[0][0].dependency.package).toBe("good");
+  expect(mocks.warning).toHaveBeenCalledWith(expect.stringContaining("pytz: 2024.1.post1 → 2026.6 uses a PyPI version form"));
+  expect(mocks.failed).not.toHaveBeenCalled();
+});
+
 it("skips an upgrade the package manager refuses before paying for it, without failing the run", async () => {
   mocks.candidates.mockResolvedValue([{ package: "react-dom", targetVersion: "19.3.1" }, { package: "good" }]);
   mocks.installable.mockImplementationOnce(async () => {

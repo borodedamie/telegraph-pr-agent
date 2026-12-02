@@ -24,7 +24,6 @@ import {
   type ProposalRow,
 } from "./ledger.js";
 import {
-  AskFailedError,
   BudgetCapError,
   type IntelligenceClient,
   type Purchase,
@@ -259,18 +258,9 @@ export const purchaseAssessment = async (options: {
   });
   const paid = await client.buy(
     intent,
-    (minerId) =>
-      minerId === MIGRATION_MINER_ID && dependency.ecosystem === "npm"
-        ? migrationPrompt(dependency)
-        : query,
+    // Miner 7314 answers npm and PyPI questions in its own format; other miners get the general prompt.
+    (minerId) => (minerId === MIGRATION_MINER_ID ? migrationPrompt(dependency) : query),
     async (event) => {
-      if (
-        event.state === "reserved" &&
-        event.minerId === MIGRATION_MINER_ID &&
-        dependency.ecosystem !== "npm"
-      ) {
-        throw new AskFailedError("Miner 7314 supports npm migrations only");
-      }
       await commitLedgerRow(
         ledger.directory,
         (fresh) => {

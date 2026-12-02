@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { migrationFindings, migrationPrompt } from "../src/miner-assessment.js";
+import { migrationFindings, migrationPrompt, pypiVersionSupported } from "../src/miner-assessment.js";
 import { parseFindings } from "../src/assessment.js";
 import { parse } from "../../miner/src/parse.js";
 
@@ -80,4 +80,39 @@ it("classifies valid not_found separately, including null request and coverage",
   expect(() => migrationFindings({ ...response(), outcome: "not_found", request: null, coverage: null,
     changes: [], security: { status: "not_checked", advisories: [] }, sources: [] }, [dependency]))
     .toThrow("Suitable release information was not found");
+});
+
+const pypiDependency = { ecosystem: "PyPI" as const, package: "flask-sqlalchemy", source: "requirements.txt", declared: "==1.9",
+  currentVersion: "1.9", targetVersion: "2.0" };
+const pypiChange = (version: string) => ({ kind: "breaking", version, evidenceType: "documented", change: `Change in ${version}`,
+  excerpt: `Quoted for ${version}.`, sourceId: "s1", migration: null });
+const pypiResponse = () => ({ outcome: "found",
+  request: { ecosystem: "PyPI", package: "Flask_SQLAlchemy", fromResolved: "1.9.0", toResolved: "2.0.0" },
+  changes: ["2.1", "2.0", "1.9", "2.0.0rc1"].map(pypiChange),
+  coverage: { complete: true }, security: { status: "complete", advisories: [] },
+  sources: [{ id: "s1", url: "https://github.com/pallets-eco/flask-sqlalchemy/blob/main/CHANGES.rst" }] });
+
+it("asks a PyPI question the miner parses as PyPI, not npm", () => {
+  expect(parse(migrationPrompt({ ...pypiDependency, package: "werkzeug", currentVersion: "2.3.8", targetVersion: "3.0.6" })))
+    .toEqual({ kind: "ok", ecosystem: "PyPI", package: "werkzeug", fromRequested: "2.3.8", toRequested: "3.0.6" });
+});
+
+it("matches a PyPI answer by normalised name and version, and keeps changes after from up to and including to", () => {
+  const [finding] = migrationFindings(pypiResponse(), [pypiDependency]);
+  expect(finding).toMatchObject({ ecosystem: "PyPI", package: "flask-sqlalchemy", currentVersion: "1.9", targetVersion: "2.0" });
+  // 1.9 is the installed version (dropped), 2.1 is past the target (dropped); the rc sorts before 2.0.
+  expect(finding.changes.map((change) => change.version)).toEqual(["2.0.0rc1", "2.0"]);
+  expect(parseFindings(JSON.stringify({ findings: [finding] }), [pypiDependency])).toEqual([finding]);
+});
+
+it("rejects a PyPI answer for another package or version pair", () => {
+  expect(() => migrationFindings({ ...pypiResponse(), request: { ...pypiResponse().request, package: "flask" } }, [pypiDependency]))
+    .toThrow("does not match");
+  expect(() => migrationFindings({ ...pypiResponse(), request: { ...pypiResponse().request, toResolved: "2.1" } }, [pypiDependency]))
+    .toThrow("does not match");
+});
+
+it("accepts only the PyPI version forms the miner orders", () => {
+  for (const version of ["3.0", "3.0.0", "v2.3.8", "2.0.0rc1", "1.0a1", "2026.6"]) expect(pypiVersionSupported(version)).toBe(true);
+  for (const version of ["1.0.post1", "1!2.0", "1.0.dev1", "1.0+local", "1.2.3.4"]) expect(pypiVersionSupported(version)).toBe(false);
 });

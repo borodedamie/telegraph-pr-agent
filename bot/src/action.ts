@@ -29,6 +29,7 @@ import {
   type ReconcileOutcome,
 } from "./reconcile.js";
 import { checkPackageManager, checkUpgradeInstallable, UpdatePreparationError } from "./updates.js";
+import { pypiVersionSupported } from "./miner-assessment.js";
 
 const INTENT_ID = "QUESTION_ANSWERING_GENERAL";
 
@@ -317,6 +318,16 @@ const run = async (): Promise<void> => {
         } catch (error) {
           core.warning(
             `${dependency.package}: ${error instanceof Error ? error.message : String(error)}; skipped, no purchase made`,
+          );
+          continue;
+        }
+        // Miner 7314 orders only a subset of PyPI versions (FR-003); outside it nothing is bought.
+        if (
+          dependency.ecosystem === "PyPI" &&
+          ![dependency.currentVersion, dependency.targetVersion!].every(pypiVersionSupported)
+        ) {
+          core.warning(
+            `${dependency.package}: ${dependency.currentVersion} → ${dependency.targetVersion} uses a PyPI version form miner 7314 does not answer (epochs, post, dev and local releases, four or more release parts); skipped, no purchase made`,
           );
           continue;
         }
